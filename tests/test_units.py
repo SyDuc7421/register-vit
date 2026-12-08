@@ -69,4 +69,5 @@ def test_lost_center_bias_with_shared_component():
         f[y * w + x, 1] = 1.0
     f[:, 3] = 10.0
     box, _, _ = lost_box(f, (h, w), patch=14, k_patches=9, gram_bias="center")
+    assert lost_box(f, (h, w), patch=14, k_patches=9, gram_bias="q0.5")[0].tolist() == box.tolist()
     assert box.tolist() == [3 * 14, 2 * 14, 6 * 14, 5 * 14]

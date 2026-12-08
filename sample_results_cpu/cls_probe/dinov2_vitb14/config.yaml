@@ -1,0 +1,29 @@
+run:
+  seed: 0
+  device: auto
+  backend: local
+  amp: true
+  batch_size: 16
+  num_workers: 3
+  results_dir: results_cpu
+  cache_dir: cache
+  log_level: INFO
+model:
+  name: dinov2_vitb14
+data:
+  root: data/imagewoof2-320
+  year: '2012'
+  image_size: 224
+  train_split: train
+  val_split: val
+  max_per_class: 60
+  max_val_per_class: 40
+experiment:
+  name: cls_probe
+  epochs: 40
+  batch_size: 256
+  weight_decay: 0.0001
+  lrs:
+  - 0.001
+  - 0.003
+  - 0.01

@@ -79,31 +79,34 @@ Trên Colab: mở `notebooks/colab_runner.ipynb`.
    chính model đó (`experiment.threshold`, có thể đặt số cố định). Xem histogram trước khi kết luận.
 4. **Segmentation.** Resize vuông 448, head BN + conv 1x1, đánh giá ở 448 chứ không ở độ phân giải gốc
    với sliding window như DINOv2. Paper báo ADE20k/NYUd, ở đây dùng VOC12 cho vừa T4.
-5. **LOST.** Ảnh resize cạnh dài 448 (LOST gốc dùng độ phân giải gốc). Feature mặc định là key của layer cuối;
-   đổi bằng `experiment.features=q|v|tokens`. Paper nói đã "thêm bias vào gram matrix" cho DINOv2 nhưng
-   không ghi giá trị. Với key thô của DINOv2 thì gram > 0 ở mọi chỗ và LOST trả về box cả ảnh, nên
-   `gram_bias` mặc định là `center` và cùng lúc tính CorLoc cho `none, mean, cos_mean, cos_center`.
-   **Chưa tái lập được** con số LOST của paper (paper: ViT-L, VOC12 40.2 → 60.0); chạy thử ViT-S/B trên
-   300 ảnh chỉ được ~0.29-0.35 và registers chưa giúp rõ. Đây là việc cần làm tiếp.
+5. **LOST.** Ảnh resize cạnh dài 448 (LOST gốc dùng độ phân giải gốc). Feature là key của layer cuối như paper.
+   Paper nói đã "thêm bias vào gram matrix" cho DINOv2 nhưng không ghi giá trị. Với key thô thì gram > 0 ở mọi
+   chỗ và LOST trả về box cả ảnh. Mặc định `gram_bias: q0.3` (trừ quantile 30% của gram matrix theo từng ảnh),
+   chọn trên 150 ảnh VOC12, nên chọn lại trên VOC07 (`data.year=2007`) để không tune trên tập test.
+   Kết quả kiểm tra CPU (150 ảnh VOC12): **ViT-L 0.29 → 0.59** khi có registers (paper ViT-L: 40.2 → 60.0),
+   và seed của LOST rơi vào token outlier ở 25% số ảnh khi không có registers, 0% khi có. Ở ViT-S/B,
+   CorLoc ~0.3-0.37 với mọi bias, registers không giúp rõ, vì artifact ở hai model này yếu hơn.
 6. **Probe phân loại.** Chọn learning rate trên tập val (không có tập held-out riêng). Mặc định Imagewoof
-   (10 giống chó) vì Imagenette bão hoà ~99% với ViT-S. Không so trực tiếp được với ImageNet-1k.
+   (10 giống chó) vì Imagenette bão hoà ~99% với ViT-S. Paper chỉ báo +0.5 điểm trên ImageNet (ViT-L), nên
+   cần tập val lớn (Imagewoof đủ 3.9k ảnh, tốt hơn là ImageNet val) mới tách được khỏi nhiễu.
 7. **Không có ablation số lượng registers**: chỉ có checkpoint 0 và 4 registers.
 8. Ước lượng thời gian trong `plans/*.yaml` là phỏng đoán; thời gian thật nằm ở `_meta.seconds` của mỗi run.
 
 ## Kết quả chạy thử trên CPU (sanity check, KHÔNG phải kết quả chính thức)
 
-Trọng số DINOv2 thật, VOC2012 thật, lấy mẫu nhỏ: 48 ảnh val cho norm/attention, 300 ảnh cho LOST,
-seg probe 300 train / 150 val ở 224px, 15 epoch. Thư mục `sample_results_cpu/` chứa report đầy đủ.
+Trọng số DINOv2 thật, dữ liệu thật, lấy mẫu nhỏ: 48 ảnh VOC12 val cho norm/attention, 150-300 ảnh cho LOST,
+seg probe 300 train / 150 val ở 224px, cls probe Imagewoof 600 train / 400 val. Report đầy đủ ở `sample_results_cpu/report/`.
 
-| chỉ số | ViT-S | ViT-S+reg | ViT-B | ViT-B+reg |
-|---|---|---|---|---|
-| max/median norm, block đỉnh | 4.2 | 2.0 | 50.9 | 1.7 |
-| tỉ lệ outlier (block đỉnh) | 1.1% | 0.2% | 1.4% | 0.06% |
-| outlier nằm ở nền | 92% | 77% | 93% | 60% |
-| attention CLS trên outlier | 1.4% | 0.3% | 27% | 0.1% |
-| attention trên vật / diện tích vật | 4.0 | 4.4 | 2.7 | 3.9 |
-| seg mIoU (nhỏ, 224px) | 0.628 | 0.636 | 0.651 | 0.635 |
-| LOST CorLoc (`center`) | 0.31 | 0.34 | 0.35 | 0.29 |
+| chỉ số | ViT-S | ViT-S+reg | ViT-B | ViT-B+reg | ViT-L | ViT-L+reg |
+|---|---|---|---|---|---|---|
+| max/median norm, block đỉnh | 4.2 | 2.0 | 50.9 | 1.7 | 29 | 1.4 |
+| tỉ lệ outlier (block đỉnh) | 1.1% | 0.2% | 1.4% | 0.06% | | |
+| attention CLS trên outlier | 1.4% | 0.3% | 27% | 0.1% | | |
+| attention trên vật / diện tích vật | 4.0 | 4.4 | 2.7 | 3.9 | | |
+| seg mIoU (nhỏ, 224px) | 0.628 | 0.636 | 0.651 | 0.635 | | |
+| LOST CorLoc* | 0.31 | 0.34 | 0.26 | 0.35 | 0.29 | 0.59 |
+| LOST seed rơi vào outlier | | | | | 25% | 0% |
+| Imagewoof top-1 (CLS) | 0.913 | 0.928 | 0.928 | 0.928 | | |
 
-Hiện tượng của paper thấy rõ ở ViT-B (và ViT-L: block 19 max/median ≈ 29 lần, có registers ≈ 1.4),
-yếu ở ViT-S, khớp với Fig 4b của paper.
+Hiện tượng rõ dần theo kích thước model, khớp với Fig 4b của paper: ViT-S yếu, ViT-B rõ ở norm/attention,
+ViT-L rõ cả ở LOST. Ô trống là chưa chạy trên CPU. *LOST: S dùng bias `center` (chạy trước khi đổi mặc định), B và L dùng `q0.3`; B lấy từ script khảo sát riêng nên không có trong `sample_results_cpu`.

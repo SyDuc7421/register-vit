@@ -4,23 +4,23 @@ run:
   backend: local
   amp: true
   batch_size: 16
-  num_workers: 2
+  num_workers: 3
   results_dir: results_cpu
   cache_dir: cache
   log_level: INFO
 model:
   name: dinov2_vits14_reg
 data:
-  root: data/imagenette2-320
+  root: data/imagewoof2-320
   year: '2012'
   image_size: 224
   train_split: train
   val_split: val
-  max_per_class: 30
-  max_val_per_class: 20
+  max_per_class: 60
+  max_val_per_class: 40
 experiment:
   name: cls_probe
-  epochs: 30
+  epochs: 40
   batch_size: 256
   weight_decay: 0.0001
   lrs:

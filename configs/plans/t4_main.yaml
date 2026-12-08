@@ -10,6 +10,7 @@ jobs:
   - experiment: configs/experiments/seg_probe.yaml
     models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg]
   - experiment: configs/experiments/lost.yaml
-    models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg]
+    # ViT-L included: the LOST gain from registers only shows up at L in our CPU check
+    models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg, dinov2_vitl14, dinov2_vitl14_reg]
   - experiment: configs/experiments/cls_probe.yaml
     models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg]

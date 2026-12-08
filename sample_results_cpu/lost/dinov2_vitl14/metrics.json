@@ -1,0 +1,30 @@
+{
+  "corloc": 0.2866666666666667,
+  "num_images": 150,
+  "features": "k",
+  "gram_bias": "q0.3",
+  "corloc_by_gram_bias": {
+    "q0.3": 0.2866666666666667,
+    "none": 0.36,
+    "q0.2": 0.3933333333333333,
+    "q0.4": 0.14,
+    "center": 0.30666666666666664
+  },
+  "seed_on_outlier": 0.24666666666666667,
+  "seed_on_outlier_by_gram_bias": {
+    "q0.3": 0.24666666666666667,
+    "none": 0.0,
+    "q0.2": 0.09333333333333334,
+    "q0.4": 0.42,
+    "center": 0.0
+  },
+  "dataset": "VOC2012 trainval",
+  "_meta": {
+    "experiment": "lost",
+    "model": "dinov2_vitl14",
+    "num_registers": 0,
+    "seconds": 160.6,
+    "peak_gpu_mem_gb": null,
+    "device": "cpu"
+  }
+}

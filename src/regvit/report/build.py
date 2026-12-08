@@ -33,6 +33,7 @@ KEY_METRICS = [
     ("attention_maps", "register_mass", "CLS-attn mass on registers", None),
     ("seg_probe", "mIoU", "VOC12 linear seg mIoU", True),
     ("lost", "corloc", "LOST CorLoc", True),
+    ("lost", "seed_on_outlier", "LOST seed on outlier token", False),
     ("cls_probe", "top1_cls", "linear top-1 (CLS)", True),
     ("cls_probe", "top1_cls+avg", "linear top-1 (CLS+avg)", True),
 ]

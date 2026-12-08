@@ -1,30 +1,31 @@
 # ViT Registers reproduction report
 
-Results dir: `results_cpu`. Models: dinov2_vitb14, dinov2_vitb14_reg, dinov2_vits14, dinov2_vits14_reg.
+Results dir: `results_cpu`. Models: dinov2_vitb14, dinov2_vitb14_reg, dinov2_vitl14, dinov2_vitl14_reg, dinov2_vits14, dinov2_vits14_reg.
 
 Delta = with registers − without. Arrows show the direction the paper predicts (↑ better if higher, ↓ better if lower).
 
 ## Summary
 
-| metric | dinov2_vitb14 | dinov2_vitb14_reg | Δ | dinov2_vits14 | dinov2_vits14_reg | Δ |
-|---|---|---|---|---|---|---|
-| high-norm outlier fraction (peak block) ↓ | 0.0140 | 0.0006 | -0.0134 | 0.0106 | 0.0017 | -0.0089 |
-| peak block (0-based) | 8 | 10 | 2 | 10 | 10 | 0 |
-| max/median norm, peak block ↓ | 50.9 | 1.7372 | -49.2 | 4.1514 | 1.9641 | -2.1873 |
-| max/median norm, final normed output ↓ | 1.2023 | 1.2211 | 0.0188 | 1.1968 | 1.2821 | 0.0853 |
-| bimodality coef. (log-norm) ↓ | 0.8108 | 0.3295 | -0.4813 | 0.4494 | 0.3531 | -0.0963 |
-| nbr cos-sim of outliers | 0.8494 | 0.7470 | -0.1024 | 0.8794 | 0.7856 | -0.0938 |
-| nbr cos-sim of normal patches | 0.6447 | 0.6557 | 0.0111 | 0.6474 | 0.6893 | 0.0419 |
-| outliers in background | 0.9319 | 0.6000 | -0.3319 | 0.9173 | 0.7711 | -0.1462 |
-| CLS-attn normalised entropy | 0.7519 | 0.8373 | 0.0854 | 0.8330 | 0.8117 | -0.0213 |
-| CLS-attn mass on top-1% patches ↓ | 0.3440 | 0.1597 | -0.1843 | 0.1562 | 0.1688 | 0.0126 |
-| CLS-attn fg mass / fg area ↑ | 2.7276 | 3.8920 | 1.1644 | 4.0493 | 4.4142 | 0.3649 |
-| CLS-attn mass on outliers ↓ | 0.2715 | 0.0012 | -0.2703 | 0.0142 | 0.0032 | -0.0109 |
-| CLS-attn mass on registers | 0.0000 | 0.2435 | 0.2435 | 0.0000 | 0.1303 | 0.1303 |
-| VOC12 linear seg mIoU ↑ | 0.6511 | 0.6345 | -0.0166 | 0.6280 | 0.6357 | 0.0077 |
-| LOST CorLoc ↑ | 0.3467 | 0.2933 | -0.0533 | 0.3100 | 0.3367 | 0.0267 |
-| linear top-1 (CLS) ↑ | – | – | – | 0.9900 | 0.9900 | 0.0000 |
-| linear top-1 (CLS+avg) ↑ | – | – | – | 0.9850 | 0.9900 | 0.0050 |
+| metric | dinov2_vitb14 | dinov2_vitb14_reg | Δ | dinov2_vitl14 | dinov2_vitl14_reg | Δ | dinov2_vits14 | dinov2_vits14_reg | Δ |
+|---|---|---|---|---|---|---|---|---|---|
+| high-norm outlier fraction (peak block) ↓ | 0.0140 | 0.0006 | -0.0134 | – | – | – | 0.0106 | 0.0017 | -0.0089 |
+| peak block (0-based) | 8 | 10 | 2 | – | – | – | 10 | 10 | 0 |
+| max/median norm, peak block ↓ | 50.9 | 1.7372 | -49.2 | – | – | – | 4.1514 | 1.9641 | -2.1873 |
+| max/median norm, final normed output ↓ | 1.2023 | 1.2211 | 0.0188 | – | – | – | 1.1968 | 1.2821 | 0.0853 |
+| bimodality coef. (log-norm) ↓ | 0.8108 | 0.3295 | -0.4813 | – | – | – | 0.4494 | 0.3531 | -0.0963 |
+| nbr cos-sim of outliers | 0.8494 | 0.7470 | -0.1024 | – | – | – | 0.8794 | 0.7856 | -0.0938 |
+| nbr cos-sim of normal patches | 0.6447 | 0.6557 | 0.0111 | – | – | – | 0.6474 | 0.6893 | 0.0419 |
+| outliers in background | 0.9319 | 0.6000 | -0.3319 | – | – | – | 0.9173 | 0.7711 | -0.1462 |
+| CLS-attn normalised entropy | 0.7519 | 0.8373 | 0.0854 | – | – | – | 0.8330 | 0.8117 | -0.0213 |
+| CLS-attn mass on top-1% patches ↓ | 0.3440 | 0.1597 | -0.1843 | – | – | – | 0.1562 | 0.1688 | 0.0126 |
+| CLS-attn fg mass / fg area ↑ | 2.7276 | 3.8920 | 1.1644 | – | – | – | 4.0493 | 4.4142 | 0.3649 |
+| CLS-attn mass on outliers ↓ | 0.2715 | 0.0012 | -0.2703 | – | – | – | 0.0142 | 0.0032 | -0.0109 |
+| CLS-attn mass on registers | 0.0000 | 0.2435 | 0.2435 | – | – | – | 0.0000 | 0.1303 | 0.1303 |
+| VOC12 linear seg mIoU ↑ | 0.6511 | 0.6345 | -0.0166 | – | – | – | 0.6280 | 0.6357 | 0.0077 |
+| LOST CorLoc ↑ | 0.3467 | 0.2933 | -0.0533 | 0.2867 | 0.5867 | 0.3000 | 0.3100 | 0.3367 | 0.0267 |
+| LOST seed on outlier token ↓ | – | – | – | 0.2467 | 0.0000 | -0.2467 | – | – | – |
+| linear top-1 (CLS) ↑ | 0.9275 | 0.9275 | 0.0000 | – | – | – | 0.9125 | 0.9275 | 0.0150 |
+| linear top-1 (CLS+avg) ↑ | 0.9325 | 0.9175 | -0.0150 | – | – | – | 0.9075 | 0.9225 | 0.0150 |
 
 ## Compute
 
@@ -34,10 +35,14 @@ Delta = with registers − without. Arrows show the direction the paper predicts
 | attention_maps | dinov2_vitb14_reg | 24.9 | – |
 | attention_maps | dinov2_vits14 | 8.3000 | – |
 | attention_maps | dinov2_vits14_reg | 8.4000 | – |
-| cls_probe | dinov2_vits14 | 17.1 | – |
-| cls_probe | dinov2_vits14_reg | 16.5 | – |
+| cls_probe | dinov2_vitb14 | 97.4 | – |
+| cls_probe | dinov2_vitb14_reg | 95.6 | – |
+| cls_probe | dinov2_vits14 | 30.8 | – |
+| cls_probe | dinov2_vits14_reg | 30.9 | – |
 | lost | dinov2_vitb14 | 100.1 | – |
 | lost | dinov2_vitb14_reg | 98.7 | – |
+| lost | dinov2_vitl14 | 160.6 | – |
+| lost | dinov2_vitl14_reg | 165.4 | – |
 | lost | dinov2_vits14 | 39.9 | – |
 | lost | dinov2_vits14_reg | 35.7 | – |
 | seg_probe | dinov2_vitb14 | 70.9 | – |
@@ -60,6 +65,12 @@ Delta = with registers − without. Arrows show the direction the paper predicts
 ![lost dinov2_vitb14](../lost/dinov2_vitb14/lost_examples.png)
 
 ![lost dinov2_vitb14_reg](../lost/dinov2_vitb14_reg/lost_examples.png)
+
+## dinov2_vitl14 vs dinov2_vitl14_reg
+
+![lost dinov2_vitl14](../lost/dinov2_vitl14/lost_examples.png)
+
+![lost dinov2_vitl14_reg](../lost/dinov2_vitl14_reg/lost_examples.png)
 
 ## dinov2_vits14 vs dinov2_vits14_reg
 

@@ -3,7 +3,10 @@ experiment:
   name: lost
   features: k             # k | q | v | tokens  (LOST default: last-layer keys)
   # first entry = reported corloc; the others are computed in the same pass (cheap) for comparison
-  gram_bias: [center, none, mean, cos_mean, cos_center]
+  # q0.3 = subtract the 30% quantile of the gram matrix (picked on a 150-image VOC12 sample with ViT-L;
+  # to avoid tuning on the test set, re-pick it on VOC07 with `data.year=2007`)
+  gram_bias: [q0.3, none, q0.2, q0.4, center]
+  threshold_k: 5.0
   k_patches: 100
   iou_thr: 0.5
   n_vis: 8

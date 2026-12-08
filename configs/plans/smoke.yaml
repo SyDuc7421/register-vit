@@ -1,0 +1,24 @@
+# CPU smoke test: tiny random ViTs + fake on-disk datasets (created by scripts/make_fake_data.py).
+overrides:
+  - run.results_dir=results_smoke
+  - run.device=cpu
+  - run.num_workers=0
+  - run.batch_size=4
+  - run.cache_dir=null
+  - data.root=data/fake_voc
+  - data.image_size=112
+jobs:
+  - experiment: configs/experiments/token_norms.yaml
+    models: [tiny_vit, tiny_vit_reg]
+  - experiment: configs/experiments/attention_maps.yaml
+    models: [tiny_vit, tiny_vit_reg]
+    overrides: [experiment.n_vis=3]
+  - experiment: configs/experiments/seg_probe.yaml
+    models: [tiny_vit, tiny_vit_reg]
+    overrides: [experiment.epochs=2]
+  - experiment: configs/experiments/lost.yaml
+    models: [tiny_vit, tiny_vit_reg]
+    overrides: [data.max_side=112, experiment.k_patches=10, experiment.n_vis=2]
+  - experiment: configs/experiments/cls_probe.yaml
+    models: [tiny_vit, tiny_vit_reg]
+    overrides: [data.root=data/fake_imagefolder, data.image_size=56, experiment.epochs=3]

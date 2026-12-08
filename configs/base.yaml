@@ -1,0 +1,16 @@
+# Shared defaults. Every experiment file inherits this; override anything with --set key=value.
+run:
+  seed: 0
+  device: auto          # auto | cuda | cpu
+  backend: auto         # hub (torch.hub facebookresearch/dinov2) | local (our ViT + official weights) | auto
+  amp: true             # fp16 autocast on CUDA (T4 has no bf16)
+  batch_size: 16
+  num_workers: 2
+  results_dir: results
+  cache_dir: cache      # feature cache for probes (set to null to disable)
+  log_level: INFO
+model:
+  name: dinov2_vits14
+data:
+  root: data/voc        # contains VOCdevkit/VOC2012
+  year: "2012"

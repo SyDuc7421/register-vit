@@ -1,0 +1,14 @@
+# Optional: ViT-L/14 pair. The paper reports artifacts emerge mainly in large models (Fig. 4b),
+# so this is the most faithful check. Inference fits a T4; seg features ~3 GB RAM in fp16.
+overrides:
+  - run.results_dir=results
+  - run.batch_size=8
+jobs:
+  - experiment: configs/experiments/token_norms.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+  - experiment: configs/experiments/attention_maps.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+  - experiment: configs/experiments/lost.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+  - experiment: configs/experiments/seg_probe.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]

@@ -1,0 +1,13 @@
+inherit: ../base.yaml
+experiment:
+  name: seg_probe
+  epochs: 30
+  batch_size: 16
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+data:
+  image_size: 448
+  train_split: train      # 1464 images
+  val_split: val          # 1449 images
+  max_train_images: null
+  max_val_images: null

@@ -1,0 +1,30 @@
+run:
+  seed: 0
+  device: auto
+  backend: local
+  amp: true
+  batch_size: 8
+  num_workers: 2
+  results_dir: results_cpu
+  cache_dir: null
+  log_level: INFO
+model:
+  name: dinov2_vitb14_reg
+data:
+  root: data/voc
+  year: '2012'
+  split: trainval
+  max_side: 448
+  max_images: 300
+experiment:
+  name: lost
+  features: k
+  gram_bias:
+  - center
+  - none
+  - mean
+  - cos_mean
+  - cos_center
+  k_patches: 100
+  iou_thr: 0.5
+  n_vis: 8

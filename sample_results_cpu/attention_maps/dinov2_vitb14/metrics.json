@@ -1,0 +1,21 @@
+{
+  "num_images": 48,
+  "entropy": 5.211925983428955,
+  "norm_entropy": 0.7519219517707825,
+  "top1pct_mass": 0.34395018219947815,
+  "fg_mass": 0.3810544013977051,
+  "fg_area": 0.2313029021024704,
+  "fg_mass_over_area": 2.727565050125122,
+  "outlier_mass": 0.27150195837020874,
+  "outlier_threshold": 12.369203124999999,
+  "outlier_norm_source": "raw_block_8",
+  "register_mass": 0.0,
+  "_meta": {
+    "experiment": "attention_maps",
+    "model": "dinov2_vitb14",
+    "num_registers": 0,
+    "seconds": 23.1,
+    "peak_gpu_mem_gb": null,
+    "device": "cpu"
+  }
+}

@@ -1,0 +1,13 @@
+inherit: ../base.yaml
+experiment:
+  name: token_norms
+  norm_layer: peak      # peak (late block with largest max/median) | null (final normed output) | int block index
+  peak_search_from: 0.5 # only search the last half of the blocks for 'peak'
+  threshold: mad        # mad | iqr | <float>  (paper: 150 for ViT-g; not transferable to S/B)
+  threshold_k: 5.0
+  save_layer_images: 200  # images whose all-block norms are written to norms.npz
+  n_vis: 8
+data:
+  split: val
+  image_size: 448       # 32x32 patch grid
+  max_images: null      # null = all 1449 val images

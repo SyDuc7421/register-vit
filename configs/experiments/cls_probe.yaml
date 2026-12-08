@@ -1,0 +1,16 @@
+inherit: ../base.yaml
+experiment:
+  name: cls_probe
+  epochs: 50
+  batch_size: 256
+  weight_decay: 1.0e-4
+  lrs: [1.0e-3, 3.0e-3, 1.0e-2]
+data:
+  # ImageFolder with train/ and val/. Imagewoof (10 dog breeds) because Imagenette saturates at ~99%
+  # for DINOv2-S (checked). Swap for ImageNet-100 if you have it.
+  root: data/imagewoof2-320
+  image_size: 224
+  train_split: train
+  val_split: val
+  max_per_class: null
+  max_val_per_class: null

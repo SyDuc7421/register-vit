@@ -1,0 +1,11 @@
+inherit: ../base.yaml
+experiment:
+  name: attention_maps
+  norm_layer: peak      # where outliers are measured, see token_norms.yaml
+  threshold: mad
+  threshold_k: 5.0
+  n_vis: 12
+data:
+  split: val
+  image_size: 448
+  max_images: null

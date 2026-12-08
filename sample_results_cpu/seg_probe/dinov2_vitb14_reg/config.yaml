@@ -1,0 +1,26 @@
+run:
+  seed: 0
+  device: auto
+  backend: local
+  amp: true
+  batch_size: 8
+  num_workers: 2
+  results_dir: results_cpu
+  cache_dir: null
+  log_level: INFO
+model:
+  name: dinov2_vitb14_reg
+data:
+  root: data/voc
+  year: '2012'
+  image_size: 224
+  train_split: train
+  val_split: val
+  max_train_images: 300
+  max_val_images: 150
+experiment:
+  name: seg_probe
+  epochs: 15
+  batch_size: 16
+  lr: 0.001
+  weight_decay: 0.0001

@@ -1,0 +1,22 @@
+{
+  "corloc": 0.31,
+  "num_images": 300,
+  "features": "k",
+  "gram_bias": "center",
+  "corloc_by_gram_bias": {
+    "center": 0.31,
+    "none": 0.31,
+    "mean": 0.0,
+    "cos_mean": 0.2,
+    "cos_center": 0.30666666666666664
+  },
+  "dataset": "VOC2012 trainval",
+  "_meta": {
+    "experiment": "lost",
+    "model": "dinov2_vits14",
+    "num_registers": 0,
+    "seconds": 39.9,
+    "peak_gpu_mem_gb": null,
+    "device": "cpu"
+  }
+}

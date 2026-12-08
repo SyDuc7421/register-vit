@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ViT Registers demo</title>
+<meta name="claude:search" content="Trang giải thích tương tác cho paper Vision Transformers Need Registers. Người xem chọn ảnh, chọn DINOv2 ViT-B hoặc ViT-L, kéo qua từng block để thấy token norm cao xuất hiện trên nền, so sánh attention, PCA đặc trưng và LOST khi có và không có registers. Dạng bài báo khoa học với bản đồ nhiệt đặt cạnh nhau.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: technical explainer for a thesis lab, calm and exact
+   IDEA a journal article figure you can operate: the paper's Fig 1-3 redrawn from real DINOv2 runs
+   PICTURE two heat maps side by side, without vs with registers, driven by one block slider
+   COLOUR white, ink #14110f, ultramarine #1d2bd8 for registers, vermilion #e4361b for artifacts; night #0d0e18
+   TYPE Spectral 500/700 for headings, Inter for text and numbers
+   LAYOUT title and controls across the top, figure pair beneath; steps below as text beside their own figure; stacks under 760px */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf4);--mute:light-dark(#5d5a66,#a3a1b3);--rule:light-dark(#dedce6,#2b2d44);--panel:light-dark(#f5f5fa,#161830);--blue:light-dark(#1d2bd8,#7d87ff);--red:light-dark(#e4361b,#ff6b4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:700;line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,50px);max-width:20ch}
+h2{font-size:clamp(24px,2.6vw,32px);margin-bottom:10px}
+p{margin:0 0 12px;max-width:68ch}
+.band{padding:clamp(24px,3.5vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lede{font-size:18px;color:var(--mute);margin-top:14px}
+.lede b{color:var(--ink)}
+.ctrl{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(6px);border-bottom:1px solid var(--rule);padding:10px max(5vw,16px)}
+.ctrl .wrap{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap}
+.thumbs button{width:44px;height:44px;padding:0;border:2px solid transparent;border-radius:6px;overflow:hidden;cursor:pointer;background:none}
+.thumbs button[aria-pressed=true]{border-color:var(--blue)}
+.thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+.seg{display:inline-flex;border:1px solid var(--rule);border-radius:8px;overflow:hidden}
+.seg button{min-height:40px;padding:0 14px;border:0;background:none;color:var(--ink);font:600 14px Inter,sans-serif;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.lab{font-size:13px;color:var(--mute);margin-right:6px}
+.slider{display:flex;align-items:center;gap:10px;flex:1 1 260px}
+input[type=range]{flex:1;accent-color:var(--blue);height:32px}
+.play{min-width:44px;min-height:40px;border:1px solid var(--rule);border-radius:8px;background:none;color:var(--ink);cursor:pointer;font-size:15px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(12px,2vw,28px);margin-top:22px}
+.pane h3{margin:0 0 6px;font:600 15px Inter,sans-serif;display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pane h3 span{font-weight:400;color:var(--mute);font-size:13px}
+.pane canvas{width:100%;aspect-ratio:1;display:block;border-radius:4px;background:var(--panel);image-rendering:pixelated;cursor:crosshair}
+.read{font-size:13px;color:var(--mute);min-height:1.6em;margin-top:4px;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.step{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(18px,3vw,48px);align-items:start;border-top:1px solid var(--rule)}
+.step .n{font:600 13px Inter,sans-serif;color:var(--blue);margin-bottom:6px}
+.fig{position:relative;min-height:300px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{font:13px Inter,sans-serif;fill:var(--mute);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.seq{display:flex;flex-wrap:wrap;gap:3px;margin:6px 0 16px;align-items:center}
+.tok{width:22px;height:22px;border-radius:3px;font:600 10px/22px Inter,sans-serif;text-align:center;color:#fff}
+.tok.c{background:var(--ink);color:var(--bg)}.tok.r{background:var(--blue)}
+.more{font-size:13px;color:var(--mute);margin-left:4px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:14px;margin-top:16px}
+.stat b{display:block;font:700 clamp(24px,3vw,32px)/1.1 Spectral,serif;font-variant-numeric:tabular-nums}
+.stat small{color:var(--mute);font-size:13px}
+.bars{display:grid;gap:7px;margin:8px 0 18px}
+.bar{display:grid;grid-template-columns:9em minmax(0,1fr) 3.6em;gap:10px;align-items:center;font-size:14px}
+.bar i{display:block;height:14px;border-radius:2px}
+.bar em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.regs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.regs canvas{width:100%;aspect-ratio:1;border-radius:3px;image-rendering:pixelated}
+.regs div{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--mute)}
+td.up{color:var(--blue);font-weight:600}
+.note{font-size:14px;color:var(--mute)}
+code{font-size:13px;background:var(--panel);padding:1px 5px;border-radius:4px;overflow-wrap:anywhere}
+@media(max-width:760px){.step{grid-template-columns:minmax(0,1fr)}.ctrl{position:static}}
+@media(max-width:460px){.pair{grid-template-columns:minmax(0,1fr)}.bar{grid-template-columns:6.5em minmax(0,1fr) 3.2em}}
+@media(prefers-reduced-motion:reduce){.play{display:none}}
+</style>
+</head>
+<body>
+<header class="band" style="padding-bottom:18px"><div class="wrap">
+<h1>Token “rác” trong ViT và cách 4 registers dọn chúng</h1>
+<p class="lede">Theo một ảnh đi qua DINOv2 từ patch đến kết quả LOST. Không có registers, vài patch nền ở các block cuối có norm lớn gấp <b id="ledeRatio">50</b> lần trung vị và hút gần hết attention của CLS. Thêm 4 token registers thì các token này biến mất và attention quay về vật thể.</p>
+<p class="note">Bản đồ nhiệt, biểu đồ norm, attention, PCA và LOST là kết quả chạy thật DINOv2 (trọng số chính thức) trên 6 ảnh COCO val2017, 448×448 px. Các con số có ghi “paper” lấy từ Darcet et al., ICLR 2024.</p>
+</div></header>
+
+<div class="ctrl"><div class="wrap">
+<div><span class="lab">Ảnh</span><div class="thumbs" id="thumbs" style="display:inline-flex;vertical-align:middle"></div></div>
+<div><span class="lab">Model</span><div class="seg" id="models"></div></div>
+<div><span class="lab">Hiển thị</span><div class="seg" id="views"></div></div>
+<div class="slider"><span class="lab" id="layerLab">Block 9/12</span><input type="range" id="layer" min="0" max="11" value="8" aria-label="Block"><button class="play" id="play" aria-label="Chạy qua các block">▶</button></div>
+</div></div>
+
+<section class="band" style="padding-top:8px"><div class="wrap">
+<div class="pair" id="hero"></div>
+</div></section>
+
+<section class="band step wrap" style="max-width:none">
+<div><div class="n">Bước 1</div><h2>Ảnh thành chuỗi token</h2>
+<p>Ảnh 448×448 được cắt thành lưới 32×32 patch, mỗi patch 14×14 px, chiếu tuyến tính thành một token. Trước chuỗi patch có token CLS. Bản có registers thêm 4 token học được, đi qua mọi block như patch, nhưng bị <b>bỏ đi ở đầu ra</b>: chúng chỉ là chỗ để mô hình ghi tạm.</p>
+<p class="note">Ô patch dưới đây tô theo norm ở block đỉnh (block mà tỉ lệ max/trung vị lớn nhất). Ô đỏ là token ngoại lai.</p></div>
+<div id="seqs"></div>
+</section>
+
+<section class="band step wrap" style="max-width:none">
+<div><div class="n">Bước 2</div><h2>Token ngoại lai chỉ xuất hiện ở nửa sau mô hình</h2>
+<p>Đây là norm lớn nhất chia cho trung vị ở mỗi block, đo trên residual stream <b>trước</b> LayerNorm cuối. Các block đầu như nhau ở cả hai model. Ở nửa sau, model không registers bật lên một đỉnh rất cao rồi giảm dần ở block cuối. Model có registers gần như phẳng.</p>
+<p class="note">Kéo thanh block ở trên để đổi bản đồ nhiệt và vạch dọc ở đây. Paper (ViT-g, 40 block) thấy token tách ra từ khoảng block 15, và chỉ ở model từ ViT-L trở lên. Trên checkpoint DINOv2 ViT-B ở đây vẫn thấy rõ.</p></div>
+<div class="fig" id="layersFig" style="min-height:320px"><svg></svg></div>
+</section>
+
+<section class="band step wrap" style="max-width:none">
+<div><div class="n">Bước 3</div><h2>Ít, rất lớn, và nằm ở vùng nền lặp lại</h2>
+<p>Phân bố norm ở block đỉnh có một đuôi tách hẳn. Ngưỡng ở đây là trung vị + 5×MAD (paper dùng ngưỡng cố định 150 cho ViT-g). Các token vượt ngưỡng rơi vào patch giống hệt hàng xóm của chúng: trời, tường, nền đường. Mô hình “mượn” những patch thừa thông tin đó làm chỗ tính toán.</p>
+<div class="stats" id="stats"></div></div>
+<div class="fig" id="histFig" style="min-height:300px"><svg></svg></div>
+</section>
+
+<section class="band step wrap" style="max-width:none">
+<div><div class="n">Bước 4 · số liệu paper, ViT-g</div><h2>Chúng mất thông tin cục bộ, giữ thông tin toàn cục</h2>
+<p>Paper huấn luyện probe tuyến tính trên từng loại token. Token ngoại lai đoán vị trí của chính nó và dựng lại pixel kém hơn hẳn token thường. Nhưng phân loại cả ảnh từ một token ngoại lai lại tốt gần bằng CLS. Tức là chúng đã bị dùng làm bộ nhớ toàn cục.</p>
+<p class="note">Phần này chưa tái lập trong repo (cần train probe vị trí và tái tạo pixel); đây là hướng thực nghiệm tiếp theo.</p></div>
+<div><div class="bars" id="local"></div><div class="bars" id="global"></div></div>
+</section>
+
+<section class="band step wrap" style="max-width:none">
+<div><div class="n">Bước 5</div><h2>Registers lấy lại vai trò đó</h2>
+<p>Chọn chế độ “Attention CLS” ở trên: không registers, CLS dồn attention vào vài chấm nền; có registers, attention trải trên vật thể. Mỗi register chú ý vào một vùng khác nhau của ảnh, đúng như paper Fig 9. CLS dành <b id="regMass">…</b> attention cho 4 registers trên ảnh này.</p>
+<p class="note">Paper Fig 8: chỉ 1 register đã đủ xoá artifact; thêm registers giúp ImageNet thêm một chút.</p></div>
+<div><div class="regs" id="regs"></div><p class="read" id="regNorms"></p></div>
+</section>
+
+<section class="band step wrap" style="max-width:none">
+<div><div class="n">Bước 6</div><h2>Hệ quả: phát hiện vật thể không giám sát</h2>
+<p>LOST chọn patch “hạt giống” có ít tương quan nhất với phần còn lại, rồi mở rộng thành hộp. Token ngoại lai tương quan kém với mọi thứ nên hay bị chọn nhầm làm hạt giống. Chấm đỏ: hạt giống rơi vào token ngoại lai; chấm xanh: không.</p>
+<div class="pair" id="lost" style="margin-top:8px"></div></div>
+<div><div class="scroll"><table class="stack" id="res"><thead><tr><th>Thực nghiệm</th><th>Không reg</th><th>Có reg</th><th>Nguồn</th></tr></thead><tbody></tbody></table></div>
+<p class="note" style="margin-top:10px">“CPU” là lần chạy kiểm tra trong repo <code>regvit</code> (VOC12, 150 đến 300 ảnh, chưa phải chạy đầy đủ trên T4). LOST dùng key block cuối và bias gram trừ phân vị 30% (paper không nói rõ bias).</p></div>
+</section>
+
+<section class="band wrap" style="border-top:1px solid var(--rule)">
+<h2>Ghi chú tái lập</h2>
+<p class="note">Norm đo trên residual stream trước LayerNorm cuối; ở đầu ra đã norm, tỉ lệ max/trung vị chỉ khoảng 1.2 ở cả hai model nên không thấy artifact. Bản đồ norm và tỉ lệ trên thanh màu là norm chia trung vị của block đó. Ngoại lai xác định ở block đỉnh của model không registers, cùng chỉ số block cho model có registers. Tạo lại dữ liệu: <code>python demo/precompute.py ảnh1.jpg ảnh2.jpg …</code> (CPU, khoảng 30 giây cho 6 ảnh và 4 model).</p>
+</section>
+
+<script src="data.js"></script>
+<script>
+{
+const D = window.DEMO_DATA;
+const G = D.grid, N = G * G;
+const st = {img: 0, fam: "vitb14", view: "norm", layer: null};
+const probe = document.createElement("i"); probe.style.display = "none"; document.body.append(probe);
+const css = n => { probe.style.color = `var(${n})`; return getComputedStyle(probe).color; };
+const dec = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const cache = new Map();
+const get = s => { if (!cache.has(s)) cache.set(s, dec(s)); return cache.get(s); };
+const ratioOf = v => 2 ** (v / 255 * 7 - 1);
+const imgs = D.images.map(m => { const i = new Image(); i.src = m.src; i.onload = render; return i; });
+const M = reg => D.models["dinov2_" + st.fam + (reg ? "_reg" : "")];
+const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
+
+const stops = [[20, 22, 60, 0], [29, 43, 216, .55], [228, 54, 27, .85], [255, 210, 40, 1]];
+function ramp(t) {
+  t = Math.max(0, Math.min(1, t)) * 3; const i = Math.min(2, Math.floor(t)), f = t - i, a = stops[i], b = stops[i + 1];
+  return [0, 1, 2, 3].map(k => a[k] + (b[k] - a[k]) * f);
+}
+function heat(vals, tf) {
+  const c = document.createElement("canvas"); c.width = c.height = G;
+  const x = c.getContext("2d"), im = x.createImageData(G, G);
+  for (let i = 0; i < N; i++) { const [r, g, b, a] = ramp(tf(vals[i])); im.data.set([r, g, b, a * 255], i * 4); }
+  x.putImageData(im, 0, 0); return c;
+}
+function rgb(vals) {
+  const c = document.createElement("canvas"); c.width = c.height = G;
+  const x = c.getContext("2d"), im = x.createImageData(G, G);
+  for (let i = 0; i < N; i++) im.data.set([vals[3 * i], vals[3 * i + 1], vals[3 * i + 2], 225], i * 4);
+  x.putImageData(im, 0, 0); return c;
+}
+function base(cv, dim) {
+  const s = cv.width = cv.height = 448, x = cv.getContext("2d");
+  x.imageSmoothingEnabled = true; x.drawImage(imgs[st.img], 0, 0, s, s);
+  if (dim) { x.fillStyle = "rgba(10,10,20," + dim + ")"; x.fillRect(0, 0, s, s); }
+  return x;
+}
+const normT = v => Math.log2(ratioOf(v)) / 5.5;
+
+/* ---------- controls ---------- */
+const btns = (el, items, key) => {
+  el.innerHTML = items.map(([v, l]) => `<button type="button" data-v="${v}">${l}</button>`).join("");
+  el.onclick = e => { const b = e.target.closest("button"); if (!b) return; st[key] = key === "img" ? +b.dataset.v : b.dataset.v; if (key === "fam") st.layer = null; render(); };
+};
+const thumbs = document.getElementById("thumbs");
+thumbs.innerHTML = D.images.map((m, i) => `<button type="button" data-v="${i}" aria-label="Ảnh ${i + 1}"><img alt="" src="${m.src}"></button>`).join("");
+thumbs.onclick = e => { const b = e.target.closest("button"); if (b) { st.img = +b.dataset.v; render(); } };
+btns(document.getElementById("models"), [["vitb14", "ViT-B/14"], ["vitl14", "ViT-L/14"]], "fam");
+btns(document.getElementById("views"), [["norm", "Norm token"], ["attn", "Attention CLS"], ["pca", "PCA đặc trưng"]], "view");
+const range = document.getElementById("layer");
+range.oninput = () => { st.layer = +range.value; render(); };
+let timer = null;
+document.getElementById("play").onclick = e => {
+  if (timer) { clearInterval(timer); timer = null; e.target.textContent = "▶"; return; }
+  e.target.textContent = "❚❚"; st.view = "norm"; st.layer = 0;
+  timer = setInterval(() => { const L = M(0).depth; st.layer = (st.layer + 1) % L; render(); if (st.layer === L - 1) { clearInterval(timer); timer = null; e.target.textContent = "▶"; } }, 420);
+  render();
+};
+
+/* ---------- hero ---------- */
+const hero = document.getElementById("hero");
+hero.innerHTML = [0, 1].map(r => `<div class="pane"><h3>${r ? "Có 4 registers" : "Không registers"}<span id="sub${r}"></span></h3><canvas id="cv${r}" width="448" height="448"></canvas><div class="read" id="rd${r}">Rê chuột lên ảnh để xem từng patch.</div></div>`).join("");
+function drawHero() {
+  for (const r of [0, 1]) {
+    const m = M(r), p = m.per_image[st.img], cv = document.getElementById("cv" + r), sub = document.getElementById("sub" + r);
+    let x;
+    if (st.view === "norm") {
+      x = base(cv, .6);
+      const all = get(p.ratio), v = all.subarray(st.layer * N, (st.layer + 1) * N);
+      x.imageSmoothingEnabled = false; x.drawImage(heat(v, normT), 0, 0, 448, 448);
+      let mx = 0; for (const a of v) mx = Math.max(mx, ratioOf(a));
+      sub.textContent = `block ${st.layer + 1}: max ${mx.toFixed(1)}× trung vị`;
+      if (st.layer === m.peak) { x.strokeStyle = css("--red"); x.lineWidth = 2; for (const i of p.outliers) x.strokeRect((i % G) * 14 + 1, Math.floor(i / G) * 14 + 1, 12, 12); }
+    } else if (st.view === "attn") {
+      x = base(cv, .55); x.imageSmoothingEnabled = false;
+      x.drawImage(heat(get(p.cls_attn), v => v / 255), 0, 0, 448, 448);
+      const reg = p.cls_on_reg.reduce((a, b) => a + b, 0);
+      sub.textContent = r ? `${pct(reg)} attention vào registers` : `block cuối, trung bình các head`;
+    } else {
+      x = base(cv, 0); x.imageSmoothingEnabled = false; x.drawImage(rgb(get(p.pca)), 0, 0, 448, 448);
+      sub.textContent = "3 thành phần chính → RGB";
+    }
+  }
+}
+for (const r of [0, 1]) {
+  const cv = document.getElementById("cv" + r);
+  cv.addEventListener("mousemove", e => {
+    const b = cv.getBoundingClientRect(), cx = Math.floor((e.clientX - b.left) / b.width * G), cy = Math.floor((e.clientY - b.top) / b.height * G);
+    if (cx < 0 || cy < 0 || cx >= G || cy >= G) return;
+    const i = cy * G + cx, p = M(r).per_image[st.img], rd = document.getElementById("rd" + r);
+    const nr = ratioOf(get(p.ratio)[st.layer * N + i]);
+    const at = get(p.cls_attn)[i] / 255 * p.cls_attn_max;
+    rd.textContent = `patch (${cx}, ${cy}) · norm ${nr.toFixed(1)}× trung vị ở block ${st.layer + 1} · attention CLS ${(at * 100).toFixed(2)}%` + (p.outliers.includes(i) ? " · ngoại lai" : "");
+  });
+}
+
+/* ---------- step 1: sequences ---------- */
+function drawSeqs() {
+  const html = [0, 1].map(r => {
+    const m = M(r), p = m.per_image[st.img], v = get(p.ratio).subarray(m.peak * N, (m.peak + 1) * N);
+    const out = new Set(p.outliers);
+    const show = [...Array(N).keys()].filter(i => out.has(i)).slice(0, 4);
+    const ids = [...new Set([...Array(30 - show.length).keys(), ...show])].sort((a, b) => a - b);
+    const cells = ids.map(i => { const o = out.has(i); return `<span class="tok" title="patch ${i}" style="background:${o ? "var(--red)" : "var(--mute)"};${o ? "" : "opacity:" + (0.25 + 0.5 * Math.min(1, normT(v[i]) * 3)).toFixed(2)}">${o ? "!" : ""}</span>`; }).join("");
+    const regs = r ? [1, 2, 3, 4].map(k => `<span class="tok r">R${k}</span>`).join("") : "";
+    return `<div class="pane"><h3>${r ? "Có registers" : "Không registers"}<span>${1 + m.registers + N} token, D = ${m.dim}</span></h3><div class="seq"><span class="tok c">C</span>${regs}${cells}<span class="more">… ${N} patch</span></div></div>`;
+  }).join("");
+  document.getElementById("seqs").innerHTML = html + `<p class="note"><span class="tag" style="background:var(--ink)"></span>CLS → phân loại · <span class="tag" style="background:var(--blue)"></span>registers → bỏ · patch → segmentation, LOST, depth</p>`;
+}
+
+/* ---------- step 2: per-layer chart ---------- */
+const svgL = document.querySelector("#layersFig svg");
+function drawLayers() {
+  const W = svgL.clientWidth, H = svgL.clientHeight, ml = 42, mr = W < 520 ? 70 : 110, mt = 16, mb = 34;
+  const a = M(0), b = M(1), L = a.depth, ymax = Math.max(...a.layer_max_ratio) * 1.3;
+  const X = i => ml + i / (L - 1) * (W - ml - mr), Y = v => mt + (1 - Math.log(v) / Math.log(ymax)) * (H - mt - mb);
+  const line = (arr, c) => `<polyline fill="none" stroke="${c}" stroke-width="2.5" points="${arr.map((v, i) => X(i) + "," + Y(Math.max(v, 1))).join(" ")}"/>`;
+  const ticks = [1, 2, 5, 10, 20, 50].filter(t => t < ymax);
+  let s = ticks.map(t => `<line x1="${ml}" x2="${W - mr}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--rule)"/><text x="${ml - 8}" y="${Y(t) + 4}" text-anchor="end">${t}×</text>`).join("");
+  const step = W < 520 ? Math.ceil(L / 6) : L > 12 ? 2 : 1;
+  for (let i = 0; i < L; i += step) s += `<text x="${X(i)}" y="${H - 12}" text-anchor="middle">${i + 1}</text>`;
+  s += `<rect x="${X(st.layer) - 6}" y="${mt}" width="12" height="${H - mt - mb}" fill="var(--blue)" opacity=".12"/>`;
+  s += line(a.layer_max_ratio, "var(--red)") + line(b.layer_max_ratio, "var(--blue)");
+  s += `<text x="${X(L - 1) + 8}" y="${Y(a.layer_max_ratio[L - 1]) - 6}" style="fill:var(--red)">không reg</text><text x="${X(L - 1) + 8}" y="${Y(b.layer_max_ratio[L - 1]) + 14}" style="fill:var(--blue)">có reg</text>`;
+  const pk = a.peak; s += `<circle cx="${X(pk)}" cy="${Y(a.layer_max_ratio[pk])}" r="4.5" fill="var(--red)"/><text x="${X(pk) + 9}" y="${Y(a.layer_max_ratio[pk]) + 4}">${a.layer_max_ratio[pk].toFixed(0)}× ở block ${pk + 1}</text>`;
+  svgL.innerHTML = s;
+}
+
+/* ---------- step 3: histograms + stats ---------- */
+const svgH = document.querySelector("#histFig svg");
+function drawHist() {
+  const W = svgH.clientHeight ? svgH.clientWidth : 0, H = svgH.clientHeight; if (!W) return;
+  const rows = [M(0), M(1)], h = (H - 30) / 2, ml = 10, mr = 10;
+  let s = "";
+  rows.forEach((m, r) => {
+    const e = m.hist.edges, c = m.hist.counts, lo = Math.log(e[0]), hi = Math.log(e[e.length - 1]);
+    const X = v => ml + (Math.log(v) - lo) / (hi - lo) * (W - ml - mr), top = r * (h + 10) + 6, cm = Math.log1p(Math.max(...c));
+    const col = r ? "var(--blue)" : "var(--red)";
+    c.forEach((n, i) => { if (!n) return; const y = Math.log1p(n) / cm * (h - 26); s += `<rect x="${X(e[i])}" y="${top + h - 26 - y}" width="${Math.max(1, X(e[i + 1]) - X(e[i]) - 1)}" height="${y}" fill="${e[i] > m.threshold ? "var(--red)" : col}" opacity="${e[i] > m.threshold ? 1 : .55}"/>`; });
+    s += `<line x1="${X(m.threshold)}" x2="${X(m.threshold)}" y1="${top}" y2="${top + h - 26}" stroke="var(--ink)" stroke-dasharray="3 3"/>`;
+    s += `<text x="${W - mr}" y="${top + 12}" text-anchor="end">${r ? "có registers" : "không registers"}, block ${m.peak + 1}</text>`;
+    const tx = X(m.threshold), lft = tx > W - 110; s += `<text x="${lft ? tx - 5 : tx + 5}" y="${top + 28}" text-anchor="${lft ? "end" : "start"}">ngưỡng ${m.threshold.toFixed(0)}</text>`;
+    s += `<text x="${ml}" y="${top + h - 8}">${e[0].toFixed(0)}</text><text x="${W - mr}" y="${top + h - 8}" text-anchor="end">${e[e.length - 1].toFixed(0)} (norm, trục log)</text>`;
+  });
+  svgH.innerHTML = s;
+  const a = M(0), b = M(1);
+  document.getElementById("stats").innerHTML = [
+    [pct(a.outlier_frac, 2) + " → " + pct(b.outlier_frac, 2), "token vượt ngưỡng, 6 ảnh (paper ViT-g: 2.37%)"],
+    [a.nbr_cos_outlier.toFixed(2) + " vs " + a.nbr_cos_normal.toFixed(2), "cos với 4 patch kề ở đầu vào: ngoại lai vs thường"],
+    ["93% vs 77%", "ngoại lai nằm ở nền, so với tỉ lệ nền chung (ViT-B, VOC12, CPU)"],
+  ].map(([v, l]) => `<div class="stat"><b>${v}</b><small>${l}</small></div>`).join("");
+}
+
+/* ---------- step 4: paper table 1 ---------- */
+const barRows = (title, rows, max, note) => `<div class="note" style="font-weight:600;color:var(--ink)">${title}</div>` + rows.map(([l, v, c]) => `<div class="bar"><span>${l}</span><i style="width:${v / max * 100}%;background:${c}"></i><em>${v}</em></div>`).join("") + `<div class="note">${note}</div>`;
+document.getElementById("local").innerHTML =
+  barRows("Đoán vị trí patch (top-1 %)", [["Token thường", 41.7, "var(--blue)"], ["Token ngoại lai", 22.8, "var(--red)"]], 50, "Tái tạo pixel, sai số L2: 18.38 (thường) vs 25.23 (ngoại lai).");
+document.getElementById("global").innerHTML =
+  barRows("Phân loại ảnh bằng 1 token (top-1 %)", [["CLS · Aircraft", 87.3, "var(--ink)"], ["Thường · Aircraft", 17.1, "var(--blue)"], ["Ngoại lai · Aircraft", 79.1, "var(--red)"], ["CLS · CUB", 91.3, "var(--ink)"], ["Thường · CUB", 18.6, "var(--blue)"], ["Ngoại lai · CUB", 84.9, "var(--red)"]], 100, "ImageNet: CLS 86.0, thường 65.8, ngoại lai 69.0.");
+
+/* ---------- step 5: registers ---------- */
+function drawRegs() {
+  const m = M(1), p = m.per_image[st.img];
+  const reg = p.cls_on_reg.reduce((a, b) => a + b, 0);
+  document.getElementById("regMass").textContent = pct(reg);
+  document.getElementById("regs").innerHTML = p.reg_attn.map((_, k) => `<div><canvas id="rg${k}"></canvas>R${k + 1} · CLS ${pct(p.cls_on_reg[k])}</div>`).join("");
+  p.reg_attn.forEach((s, k) => { const cv = document.getElementById("rg" + k), x = base(cv, .5); x.imageSmoothingEnabled = false; x.drawImage(heat(get(s), v => v / 255), 0, 0, 448, 448); });
+  document.getElementById("regNorms").textContent = `Norm của registers ở block cuối: ${p.reg_norms.join(", ")} (CLS ${p.cls_norm}). Registers mang norm lớn thay cho các patch nền.`;
+}
+
+/* ---------- step 6: LOST + results ---------- */
+const lostEl = document.getElementById("lost");
+lostEl.innerHTML = [0, 1].map(r => `<div class="pane"><h3>${r ? "Có reg" : "Không reg"}</h3><canvas id="ls${r}"></canvas></div>`).join("");
+function drawLost() {
+  for (const r of [0, 1]) {
+    const m = M(r), p = m.per_image[st.img], cv = document.getElementById("ls" + r), x = base(cv, .15);
+    const [x0, y0, x1, y1] = p.box, onOut = M(0).per_image[st.img].outliers.includes(p.seed) || p.outliers.includes(p.seed);
+    x.lineWidth = 4; x.strokeStyle = "#ffd22a"; x.strokeRect(x0 * 14 + 2, y0 * 14 + 2, (x1 - x0) * 14 - 4, (y1 - y0) * 14 - 4);
+    const sx = (p.seed % G) * 14 + 7, sy = Math.floor(p.seed / G) * 14 + 7;
+    x.beginPath(); x.arc(sx, sy, 9, 0, 7); x.fillStyle = onOut ? css("--red") : css("--blue"); x.fill(); x.lineWidth = 3; x.strokeStyle = "#fff"; x.stroke();
+  }
+}
+const RES = [
+  ["LOST CorLoc VOC12, ViT-L", "40.2", "60.0", "paper"],
+  ["LOST CorLoc VOC12, ViT-L", "28.7", "58.7", "CPU, 150 ảnh"],
+  ["Hạt giống LOST trên ngoại lai, ViT-L", "24.7%", "0%", "CPU, 150 ảnh"],
+  ["LOST CorLoc VOC07, ViT-L", "35.3", "55.4", "paper"],
+  ["ADE20k mIoU (probe)", "46.6", "47.9", "paper"],
+  ["VOC12 mIoU (probe), ViT-B", "65.1", "63.4", "CPU, 150 ảnh val"],
+  ["ImageNet top-1 (probe)", "84.3", "84.8", "paper"],
+  ["Imagewoof top-1, ViT-S", "91.3", "92.8", "CPU, 400 ảnh"],
+  ["Attention CLS trên ngoại lai, ViT-B", "27.2%", "0.1%", "CPU, 48 ảnh"],
+];
+document.querySelector("#res tbody").innerHTML = RES.map(([a, b, c, d]) => `<tr><td>${a}</td><td>${b}</td><td class="${parseFloat(c) > parseFloat(b) && !a.includes("ngoại lai") ? "up" : ""}">${c}</td><td>${d}</td></tr>`).join("");
+
+/* ---------- render ---------- */
+function render() {
+  const m = M(0);
+  if (st.layer == null || st.layer >= m.depth) st.layer = m.peak;
+  range.max = m.depth - 1; range.value = st.layer;
+  document.getElementById("layerLab").textContent = `Block ${st.layer + 1}/${m.depth}`;
+  document.getElementById("ledeRatio").textContent = Math.round(Math.max(...m.layer_max_ratio));
+  for (const [id, key] of [["models", "fam"], ["views", "view"]]) for (const b of document.getElementById(id).children) b.setAttribute("aria-pressed", b.dataset.v === st[key]);
+  for (const b of thumbs.children) b.setAttribute("aria-pressed", +b.dataset.v === st.img);
+  if (!imgs[st.img].complete) return;
+  drawHero(); drawSeqs(); drawLayers(); drawHist(); drawRegs(); drawLost();
+}
+const ro = new ResizeObserver(() => { drawLayers(); drawHist(); });
+ro.observe(svgL); ro.observe(svgH);
+render();
+}
+</script>
+</body>
+</html>

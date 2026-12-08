@@ -129,6 +129,7 @@ Chạy thử thêm trên các dataset của paper (CPU, ít ảnh):
 | LOST seed rơi vào outlier, VOC07, ViT-L | 15% | 0.7% | |
 | LOST CorLoc COCO20k, ViT-L, 150 ảnh, độ phân giải gốc | 0.21 | 0.50 | 26.9 → 42.0 |
 | LOST seed rơi vào outlier, COCO20k, ViT-L | 11% | 2% | |
+| ADE20k mIoU, ViT-S, 300 ảnh train / 60 ảnh val, 8 epoch | 0.206 | 0.205 | (ViT-L) 46.6 → 47.9 |
 | NYUd RMSE, ViT-S, 200 ảnh train / 100 ảnh test | 0.521 | 0.535 | (ViT-L) 0.378 → 0.366 |
 
 Hiện tượng rõ dần theo kích thước model, khớp với Fig 4b của paper: ViT-S yếu, ViT-B rõ ở norm/attention,

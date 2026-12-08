@@ -4,7 +4,7 @@
   degree = (A > 0).sum(1); seed = argmin degree
   potentials = k lowest-degree patches; similars = potentials with A[seed] > 0
   mask = A[similars].sum(0) > 0; box = bbox of the connected component containing the seed.
-ASSUMPTIONS: images resized so the long side = max_side (LOST used full resolution); the paper's
+ASSUMPTIONS: max_side=null (default) keeps full resolution like LOST (cropped to a multiple of 14); the paper's
 exact feature choice for DINOv2 is configurable via experiment.features (k|q|v|tokens)."""
 from __future__ import annotations
 
@@ -20,6 +20,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from ..data import VOCBoxes
+from ..data.coco20k import COCO20kBoxes
 from ..data.transforms import denormalize
 from ..metrics.detection import corloc_hit
 from ..metrics.norms import outlier_threshold
@@ -90,8 +91,15 @@ def lost_box(feats: torch.Tensor, grid: tuple[int, int], patch: int, k_patches: 
 
 def run(cfg: dict, backbone, out_dir: Path, device: torch.device) -> dict:
     d, e = cfg["data"], cfg["experiment"]
-    ds = VOCBoxes(d["root"], split=d.get("split", "trainval"), max_side=d.get("max_side", 448),
-                  patch_size=backbone.patch_size, year=d.get("year", "2012"), max_images=d.get("max_images"))
+    dataset = d.get("dataset", "voc")
+    if dataset == "coco20k":
+        ds = COCO20kBoxes(d["root"], max_side=d.get("max_side"), patch_size=backbone.patch_size,
+                          max_images=d.get("max_images"))
+        tag = "COCO20k"
+    else:
+        ds = VOCBoxes(d["root"], split=d.get("split", "trainval"), max_side=d.get("max_side"),
+                      patch_size=backbone.patch_size, year=d.get("year", "2012"), max_images=d.get("max_images"))
+        tag = f"VOC{d.get('year', '2012')} {d.get('split', 'trainval')}"
     loader = make_loader(ds, cfg, batch_size=1)
     which = e.get("features", "k")
     biases = e.get("gram_bias", "center")
@@ -131,7 +139,7 @@ def run(cfg: dict, backbone, out_dir: Path, device: torch.device) -> dict:
             "corloc_by_gram_bias": {k: float(np.mean(v)) for k, v in sweep.items()},
             "seed_on_outlier": float(np.mean(seed_out[str(main_bias)])) if hits else 0.0,
             "seed_on_outlier_by_gram_bias": {k: float(np.mean(v)) for k, v in seed_out.items()},
-            "dataset": f"VOC{d.get('year', '2012')} {d.get('split', 'trainval')}"}
+            "dataset": tag}
 
 
 def _figure(vis, path, name):

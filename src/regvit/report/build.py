@@ -31,11 +31,18 @@ KEY_METRICS = [
     ("attention_maps", "fg_mass_over_area", "CLS-attn fg mass / fg area", True),
     ("attention_maps", "outlier_mass", "CLS-attn mass on outliers", False),
     ("attention_maps", "register_mass", "CLS-attn mass on registers", None),
-    ("seg_probe", "mIoU", "VOC12 linear seg mIoU", True),
-    ("lost", "corloc", "LOST CorLoc", True),
-    ("lost", "seed_on_outlier", "LOST seed on outlier token", False),
-    ("cls_probe", "top1_cls", "linear top-1 (CLS)", True),
-    ("cls_probe", "top1_cls+avg", "linear top-1 (CLS+avg)", True),
+    ("seg_ade20k", "mIoU", "ADE20k linear seg mIoU", True),
+    ("seg_voc", "mIoU", "VOC12 linear seg mIoU", True),
+    ("depth_nyu", "rmse", "NYUd linear depth RMSE (m)", False),
+    ("depth_nyu", "abs_rel", "NYUd abs rel", False),
+    ("lost_voc07", "corloc", "LOST CorLoc VOC07", True),
+    ("lost_voc12", "corloc", "LOST CorLoc VOC12", True),
+    ("lost_coco20k", "corloc", "LOST CorLoc COCO20k", True),
+    ("lost_voc12", "seed_on_outlier", "LOST seed on outlier token (VOC12)", False),
+    ("cls_imagenet", "top1_cls", "ImageNet linear top-1 (CLS)", True),
+    ("cls_imagenet", "top1_cls+avg", "ImageNet linear top-1 (CLS+avg)", True),
+    ("cls_imagewoof", "top1_cls", "Imagewoof linear top-1 (CLS)", True),
+    ("cls_imagewoof", "top1_cls+avg", "Imagewoof linear top-1 (CLS+avg)", True),
 ]
 
 
@@ -67,7 +74,54 @@ def _pairs(models):
     return out
 
 
-def build_report(results_dir: str | Path) -> Path:
+LEVELS = {"direct": "Trực tiếp", "trend": "Xu hướng (Δ)", "qualitative": "Định tính"}
+DEFAULT_REFERENCE = Path(__file__).resolve().parents[3] / "configs" / "paper_reference.yaml"
+
+
+def _num(v, scale=1.0, nd=2):
+    return "–" if v is None else f"{v * scale:.{nd}f}"
+
+
+def paper_table(res: dict, reference: str | Path | None) -> list[str]:
+    """'Paper vs ours' table from configs/paper_reference.yaml."""
+    import yaml
+    ref_path = Path(reference) if reference else DEFAULT_REFERENCE
+    if not ref_path.exists():
+        return []
+    ref = yaml.safe_load(ref_path.read_text())
+    a = ref["model_family"]; b = a + "_reg"
+    lines = [f"## Paper và Nhóm ({a} vs {b})", "",
+             "Mức so sánh: **Trực tiếp** = cùng checkpoint và gần cùng protocol; **Xu hướng (Δ)** = chỉ so dấu và "
+             "độ lớn của chênh lệch có/không registers; **Định tính** = so dạng hiện tượng.", "",
+             "| mục | paper không reg | paper reg | paper Δ | checkpoint công khai (không reg / reg) | ta không reg | ta reg | ta Δ | cùng chiều? | mức so sánh | ghi chú |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for r in ref["rows"]:
+        sc = r.get("scale", 1.0)
+        nd = 3 if not r.get("scale") else 1
+        pa, pb = r["paper"].get("no_reg"), r["paper"].get("reg")
+        pd = (pb - pa) if pa is not None and pb is not None else None
+        ours = res.get(r["experiment"], {})
+        if r["id"] == "outliers_by_size":
+            vals = []
+            for fam in ["dinov2_vits14", "dinov2_vitb14", "dinov2_vitl14"]:
+                x, y = ours.get(fam, {}).get(r["metric"]), ours.get(fam + "_reg", {}).get(r["metric"])
+                if x is not None or y is not None:
+                    vals.append(f"{fam.split('_')[1][:4]}: {_num(x, 1, 1)}→{_num(y, 1, 1)}")
+            lines.append(f"| {r['label']} | – | – | – | – | {'; '.join(vals) or '–'} | | | | {LEVELS[r['level']]} | {r['note']} |")
+            continue
+        oa, ob = ours.get(a, {}).get(r["metric"]), ours.get(b, {}).get(r["metric"])
+        od = (ob - oa) if oa is not None and ob is not None else None
+        same = "–"
+        if pd is not None and od is not None:
+            same = "có" if (pd > 0) == (od > 0) or pd == 0 else "không"
+        pub = r.get("public")
+        pubs = f"{_num(pub.get('no_reg'), 1, nd)} / {_num(pub.get('reg'), 1, nd)} {pub.get('source', '')}" if pub else "–"
+        lines.append(f"| {r['label']} | {_num(pa, 1, nd)} | {_num(pb, 1, nd)} | {_num(pd, 1, nd)} | {pubs} | "
+                     f"{_num(oa, sc, nd)} | {_num(ob, sc, nd)} | {_num(od, sc, nd)} | {same} | {LEVELS[r['level']]} | {r['note']} |")
+    return lines + [""]
+
+
+def build_report(results_dir: str | Path, reference: str | Path | None = None) -> Path:
     results_dir = Path(results_dir)
     out = results_dir / "report"
     figs = out / "figures"
@@ -96,6 +150,7 @@ def build_report(results_dir: str | Path) -> Path:
         lines.append(f"| {label}{arrow} | " + " | ".join(cells) + " |")
     lines.append("")
 
+    lines += paper_table(res, reference)
     lines += ["## Compute", "", "| experiment | model | seconds | peak GPU GB |", "|---|---|---|---|"]
     for exp in sorted(res):
         for m in sorted(res[exp]):
@@ -114,19 +169,19 @@ def build_report(results_dir: str | Path) -> Path:
         f3 = _attn_pair(results_dir, a, b, figs)
         if f3:
             lines += [f"![attention maps]({f3.relative_to(out)})", ""]
-        for exp, fig in [("lost", "lost_examples.png")]:
+        for exp, fig in [("lost_voc12", "lost_examples.png")]:
             for m in (a, b):
                 p = results_dir / exp / m / fig
                 if p.exists():
                     lines += [f"![{exp} {m}]({Path('..') / p.relative_to(results_dir)})", ""]
 
-    if "seg_probe" in res:
-        lines += ["## Segmentation per-class IoU", ""]
-        ms = sorted(res["seg_probe"])
-        classes = list(next(iter(res["seg_probe"].values()))["per_class_IoU"].keys())
+    if "seg_voc" in res:
+        lines += ["## VOC segmentation per-class IoU", ""]
+        ms = sorted(res["seg_voc"])
+        classes = list(next(iter(res["seg_voc"].values()))["per_class_IoU"].keys())
         lines += ["| class | " + " | ".join(ms) + " |", "|---|" + "---|" * len(ms)]
         for c in classes:
-            lines.append(f"| {c} | " + " | ".join(_fmt(res['seg_probe'][m]['per_class_IoU'].get(c)) for m in ms) + " |")
+            lines.append(f"| {c} | " + " | ".join(_fmt(res['seg_voc'][m]['per_class_IoU'].get(c)) for m in ms) + " |")
         lines.append("")
 
     (out / "report.md").write_text("\n".join(lines))

@@ -1,0 +1,14 @@
+# Cheaper plan on VOC + Imagewoof for ViT-S/B (the earlier main plan).
+overrides:
+  - run.results_dir=results
+jobs:
+  - experiment: configs/experiments/token_norms.yaml
+    models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg]
+  - experiment: configs/experiments/attention_maps.yaml
+    models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg]
+  - experiment: configs/experiments/seg_voc.yaml
+    models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg]
+  - experiment: configs/experiments/lost_voc12.yaml
+    models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg]
+  - experiment: configs/experiments/cls_imagewoof.yaml
+    models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg]

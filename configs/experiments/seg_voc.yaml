@@ -1,12 +1,16 @@
 inherit: ../base.yaml
 experiment:
-  name: seg_probe
-  epochs: 30
+  name: seg_voc
+  type: seg_probe
+  eval_mode: slide        # slide (full-res mIoU, like mmseg) | square (fast, legacy)
+  epochs: 20
   batch_size: 16
   lr: 1.0e-3
   weight_decay: 1.0e-4
 data:
-  image_size: 448
+  dataset: voc
+  root: data/voc
+  crop_size: 448
   train_split: train      # 1464 images
   val_split: val          # 1449 images
   max_train_images: null

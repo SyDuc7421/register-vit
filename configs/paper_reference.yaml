@@ -1,0 +1,77 @@
+# Numbers from the papers, used for the "Paper vs ours" table in the report.
+# Sources:
+#   [R] Darcet et al., "Vision Transformers Need Registers", ICLR 2024 (arXiv 2309.16588), Tables 2-3, Fig. 3-4.
+#       Their DINOv2 rows are ViT-L/14 runs (Sec. 3.1 says they train DINOv2 ViT-L on ImageNet-22k); these are
+#       probably NOT the public LVD-142M checkpoints we evaluate -> compare the DIRECTION/size of the change.
+#   [D] Oquab et al., "DINOv2", TMLR 2024 (arXiv 2304.07193), Tables 10-11: public distilled checkpoints, no registers.
+#   [G] github.com/facebookresearch/dinov2 README: ImageNet linear for the public checkpoints with/without registers.
+# level: direct  = same checkpoint + (near) same protocol, absolute numbers comparable
+#        trend   = compare the sign / rough size of the with-vs-without-register change only
+#        qualitative = compare a pattern (plots, where/when outliers appear)
+model_family: dinov2_vitl14
+rows:
+  - id: outlier_frac
+    label: "Tỉ lệ token norm cao"
+    experiment: token_norms
+    metric: outlier_frac
+    paper: {no_reg: 0.0237, reg: null}
+    level: qualitative
+    note: "[R] Fig.3: 2.37% token có norm > 150 ở DINOv2 ViT-g/14, output cuối. Ta đo ở residual stream của block đỉnh, ngưỡng median+5·MAD."
+  - id: outliers_by_size
+    label: "Outlier chỉ có ở model lớn"
+    experiment: token_norms
+    metric: peak_layer_max_over_median
+    paper: {no_reg: null, reg: null}
+    level: qualitative
+    note: "[R] Fig.4b: chỉ ViT-L trở lên có outlier; xuất hiện quanh layer 15/40 (ViT-g). So bằng max/median norm theo S/B/L."
+  - id: imagenet
+    label: "ImageNet linear top-1 (%)"
+    experiment: cls_imagenet
+    metric: "top1_cls+avg"
+    scale: 100
+    paper: {no_reg: 84.3, reg: 84.8}
+    public: {no_reg: 86.3, reg: 86.7, source: "[G] README, linear, ViT-L/14"}
+    level: trend
+    note: "Ta: probe tuyến tính trên subset train (mặc định 128k ảnh), CLS+avg layer cuối, val 50k. DINOv2 dùng toàn bộ train + lưới lr/layer."
+  - id: ade20k
+    label: "ADE20k linear mIoU (%)"
+    experiment: seg_ade20k
+    metric: mIoU
+    scale: 100
+    paper: {no_reg: 46.6, reg: 47.9}
+    public: {no_reg: 47.7, reg: null, source: "[D] Table 10, lin., ViT-L/14"}
+    level: trend
+    note: "Ta: 1 crop 504 cố định/ảnh, không augmentation, subset train (mặc định 10k/20k ảnh), eval slide toàn độ phân giải."
+  - id: nyud
+    label: "NYUd linear RMSE (m), thấp hơn tốt hơn"
+    experiment: depth_nyu
+    metric: rmse
+    lower_is_better: true
+    paper: {no_reg: 0.378, reg: 0.366}
+    public: {no_reg: 0.384, reg: null, source: "[D] Table 11, lin. 1, ViT-L/14"}
+    level: trend
+    note: "Ta: train trên 795 ảnh labeled (DINOv2: ~24k ảnh BTS), test 654 ảnh Eigen, Eigen crop, SigLoss."
+  - id: lost_voc07
+    label: "LOST CorLoc VOC07 (%)"
+    experiment: lost_voc07
+    metric: corloc
+    scale: 100
+    paper: {no_reg: 35.3, reg: 55.4}
+    level: trend
+    note: "[R] Table 3. Bias gram matrix của paper không công bố; ta dùng q0.3 (xem README)."
+  - id: lost_voc12
+    label: "LOST CorLoc VOC12 (%)"
+    experiment: lost_voc12
+    metric: corloc
+    scale: 100
+    paper: {no_reg: 40.2, reg: 60.0}
+    level: trend
+    note: "[R] Table 3."
+  - id: lost_coco20k
+    label: "LOST CorLoc COCO20k (%)"
+    experiment: lost_coco20k
+    metric: corloc
+    scale: 100
+    paper: {no_reg: 26.9, reg: 42.0}
+    level: trend
+    note: "[R] Table 3. Bỏ box iscrowd."

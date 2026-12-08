@@ -16,10 +16,13 @@ dependencies = [
   "matplotlib",
   "scipy",
   "tqdm",
+  "h5py",
 ]
+
 
 [project.optional-dependencies]
 dev = ["pytest"]
+imagenet = ["datasets>=2.14"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

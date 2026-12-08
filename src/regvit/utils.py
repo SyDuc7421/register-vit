@@ -23,6 +23,8 @@ def setup_logging(level: str = "INFO", logfile: str | Path | None = None) -> Non
         handlers.append(logging.FileHandler(logfile))
     logging.basicConfig(level=level, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         handlers=handlers, force=True)
+    for noisy in ("httpx", "httpx2", "urllib3", "fsspec", "datasets", "huggingface_hub"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
 
 
 def seed_everything(seed: int) -> None:

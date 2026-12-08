@@ -10,14 +10,15 @@ Mọi logic nằm trong package `regvit`; notebook Colab chỉ gọi script.
 configs/
   base.yaml                 # mặc định chung (seed, device, amp, batch, đường dẫn)
   experiments/*.yaml        # 1 file / thực nghiệm, kế thừa base.yaml
-  plans/*.yaml              # danh sách (thực nghiệm x model) để chạy hàng loạt
+  plans/*.yaml              # danh sách (thực nghiệm x model): paper_vitl, quick, voc_small_models, smoke
+  paper_reference.yaml      # số của paper + checkpoint công khai cho bảng đối chiếu
 src/regvit/
   config.py                 # YAML + kế thừa + override --set a.b=c
   models/                   # registry model, wrapper Backbone (token theo layer, attention, q/k/v)
     vit.py                  # ViT tương thích tên tham số DINOv2 (backend local + model tí hon cho test)
-  data/                     # VOC seg, VOC boxes, ImageFolder, dữ liệu giả cho test
-  metrics/                  # mIoU, CorLoc, thống kê norm
-  experiments/              # 5 thực nghiệm, mỗi file có run(cfg, backbone, out_dir, device) -> metrics
+  data/                     # VOC, ADE20k, NYUd, COCO20k, ImageNet (HF stream), ImageFolder, dữ liệu giả
+  metrics/                  # mIoU, RMSE/δ, CorLoc, thống kê norm
+  experiments/              # token_norms, attention_maps, seg_probe, depth_probe, lost, cls_probe
   report/build.py           # gom metrics.json -> report.md, summary.csv, hình so sánh
   runner.py                 # chạy 1 job / cả plan, bỏ qua job đã xong (resume được)
 scripts/                    # run.py, run_plan.py, make_report.py, download_data.py, make_fake_data.py
@@ -32,65 +33,77 @@ Mỗi lần chạy tạo `results/<experiment>/<model>/` gồm `config.yaml` (co
 
 | tên | registers | ghi chú |
 |---|---|---|
-| `dinov2_vits14` / `dinov2_vits14_reg` | 0 / 4 | cặp chính |
-| `dinov2_vitb14` / `dinov2_vitb14_reg` | 0 / 4 | cặp chính |
-| `dinov2_vitl14` / `dinov2_vitl14_reg` | 0 / 4 | tuỳ chọn (`plans/t4_large.yaml`) |
+| `dinov2_vitl14` / `dinov2_vitl14_reg` | 0 / 4 | **cặp chính để đối chiếu paper** (paper dùng ViT-L) |
+| `dinov2_vits14` / `dinov2_vits14_reg` | 0 / 4 | so theo kích thước model |
+| `dinov2_vitb14` / `dinov2_vitb14_reg` | 0 / 4 | so theo kích thước model |
 | `tiny_vit` / `tiny_vit_reg` | 0 / 4 | trọng số ngẫu nhiên, chỉ để test |
 
 Backend: `hub` (code chính thức qua `torch.hub`), `local` (ViT của repo này + trọng số chính thức từ
-dl.fbaipublicfiles.com, dùng khi GitHub/torch.hub lỗi), `auto` (hub, lỗi thì local). Đã kiểm tra
-`local` nạp strict được trọng số `vits14` và `vits14_reg4`.
+dl.fbaipublicfiles.com, dùng khi GitHub/torch.hub lỗi), `auto` (hub, lỗi thì local).
 
-## Thực nghiệm
+**Lưu ý quan trọng khi đối chiếu số:** paper (Sec 3.1) tự train DINOv2 ViT-L trên ImageNet-22k cho Table 2-3.
+Ta dùng checkpoint công khai (LVD-142M, distill từ ViT-g). Vì vậy với số của paper ta chỉ so được **xu hướng**
+(dấu và độ lớn của chênh lệch có/không registers). Số tuyệt đối thì so với số công bố của chính checkpoint
+công khai (DINOv2 paper/README), xem cột "checkpoint công khai" trong report.
+
+## Thực nghiệm (tên = thư mục kết quả)
 
 | tên | paper | dữ liệu | đo gì |
 |---|---|---|---|
-| `token_norms` | Sec 2.1-2.2, Fig 3, 4a, 5a | VOC12 val | histogram norm patch token, tỉ lệ outlier, outlier theo layer, cos-sim với 4 patch lân cận, outlier nằm ở nền hay vật |
-| `attention_maps` | Fig 1, 9 | VOC12 val | bản đồ attention CLS ở layer cuối + entropy, khối lượng attention trên top-1%, trên vật, trên outlier, trên registers |
-| `seg_probe` | Table 2 (thay ADE20k bằng VOC) | VOC12 train/val | mIoU probe tuyến tính trên patch token |
-| `lost` | Table 3 | VOC12 trainval | CorLoc của LOST |
-| `cls_probe` | Table 2 (ImageNet) | Imagenette / ImageNet-100 | top-1 probe tuyến tính trên CLS và CLS+avg |
+| `token_norms` | Fig 3, 4, 5a | VOC12 val | norm patch token theo block, tỉ lệ outlier, cos-sim lân cận, outlier ở nền hay vật |
+| `attention_maps` | Fig 1, 9 | VOC12 val | attention CLS layer cuối + entropy, khối lượng attention trên outlier / vật / registers |
+| `seg_ade20k` | Table 2, ADE20k | ADE20k train/val | mIoU probe tuyến tính (BN + 1x1), eval slide ở độ phân giải gốc |
+| `depth_nyu` | Table 2, NYUd | NYU Depth v2 labeled | RMSE probe tuyến tính "lin. 1" (patch + CLS, 256 bins, Eigen crop) |
+| `cls_imagenet` | Table 2, ImageNet | ImageNet-1k (stream từ HF) | top-1 probe tuyến tính trên CLS và CLS+avg |
+| `lost_voc07`, `lost_voc12`, `lost_coco20k` | Table 3 | VOC07/VOC12 trainval, COCO20k | CorLoc của LOST, tỉ lệ seed rơi vào token outlier |
+| `seg_voc`, `cls_imagewoof` | (phụ) | VOC12, Imagewoof | bản rẻ hơn cho ViT-S/B |
+
+`configs/paper_reference.yaml` chứa số của paper và số công bố của checkpoint công khai; `make_report.py`
+sinh bảng **"Paper và Nhóm"** với cột mức so sánh (Trực tiếp / Xu hướng / Định tính) và "cùng chiều?".
 
 ## Cách chạy
 
 ```bash
 pip install -e ".[dev]"
-pytest -q -m "not network"                      # ~5 s trên CPU
-python scripts/download_data.py voc2012 imagenette
-python scripts/run_plan.py configs/plans/quick.yaml      # kiểm tra nhanh trên GPU
-python scripts/run_plan.py configs/plans/t4_main.yaml    # plan chính, resume được
-python scripts/run.py configs/experiments/lost.yaml --models dinov2_vits14_reg --set experiment.features=v
+pytest -q -m "not network"                                  # ~20 s trên CPU
+python scripts/download_data.py voc2012 voc2007 ade20k nyu coco20k
+export HF_TOKEN=...                                         # ImageNet: chấp nhận điều khoản ở huggingface.co/datasets/ILSVRC/imagenet-1k
+python scripts/run_plan.py configs/plans/quick.yaml         # ~30 phút trên T4, mọi dataset với ít ảnh
+python scripts/run_plan.py configs/plans/paper_vitl.yaml    # plan chính, resume được
+python scripts/run.py configs/experiments/lost_voc07.yaml --models dinov2_vitl14_reg --set data.max_images=500
 python scripts/make_report.py results
 ```
 
-Trên Colab: mở `notebooks/colab_runner.ipynb`.
+Trên Colab: mở `notebooks/colab_runner.ipynb` (đặt kết quả trên Drive, cache feature trên đĩa local).
 
-## Giả định cần biết (chưa khớp 100% paper)
+## Dung lượng và thời gian (T4, cặp ViT-L, ước lượng)
 
-1. **Kích thước model.** Paper (Fig 4b) cho thấy token norm cao xuất hiện chủ yếu từ ViT-L trở lên.
-   ViT-S/B của DINOv2 là bản distill từ ViT-g nên vẫn có thể có artifact, nhưng có thể yếu hơn.
-   Nếu S/B không thấy rõ, chạy thêm `plans/t4_large.yaml`.
-2. **Đo norm ở đâu.** Paper nói đo "ở output của model". Với checkpoint DINOv2 S/B/L, LayerNorm cuối nén
-   norm lại (max/median chỉ ~1.2 cả khi có lẫn không có registers), nên outlier gần như không thấy ở
-   `x_norm_patchtokens`. Trong residual stream (trước LayerNorm cuối) ở các block cuối thì rất rõ:
-   ViT-B block 8 max/median ≈ 51 lần, có registers còn ≈ 1.7. Vì vậy mặc định `norm_layer: peak`
-   (block có tỉ lệ max/median lớn nhất trong nửa sau). Đặt `norm_layer: null` để đo ở output đã norm.
-3. **Ngưỡng outlier.** Paper dùng ngưỡng cố định 150 cho ViT-g. Ở đây mặc định là `median + 5*MAD` của
-   chính model đó (`experiment.threshold`, có thể đặt số cố định). Xem histogram trước khi kết luận.
-4. **Segmentation.** Resize vuông 448, head BN + conv 1x1, đánh giá ở 448 chứ không ở độ phân giải gốc
-   với sliding window như DINOv2. Paper báo ADE20k/NYUd, ở đây dùng VOC12 cho vừa T4.
-5. **LOST.** Ảnh resize cạnh dài 448 (LOST gốc dùng độ phân giải gốc). Feature là key của layer cuối như paper.
-   Paper nói đã "thêm bias vào gram matrix" cho DINOv2 nhưng không ghi giá trị. Với key thô thì gram > 0 ở mọi
-   chỗ và LOST trả về box cả ảnh. Mặc định `gram_bias: q0.3` (trừ quantile 30% của gram matrix theo từng ảnh),
-   chọn trên 150 ảnh VOC12, nên chọn lại trên VOC07 (`data.year=2007`) để không tune trên tập test.
-   Kết quả kiểm tra CPU (150 ảnh VOC12): **ViT-L 0.29 → 0.59** khi có registers (paper ViT-L: 40.2 → 60.0),
-   và seed của LOST rơi vào token outlier ở 25% số ảnh khi không có registers, 0% khi có. Ở ViT-S/B,
-   CorLoc ~0.3-0.37 với mọi bias, registers không giúp rõ, vì artifact ở hai model này yếu hơn.
-6. **Probe phân loại.** Chọn learning rate trên tập val (không có tập held-out riêng). Mặc định Imagewoof
-   (10 giống chó) vì Imagenette bão hoà ~99% với ViT-S. Paper chỉ báo +0.5 điểm trên ImageNet (ViT-L), nên
-   cần tập val lớn (Imagewoof đủ 3.9k ảnh, tốt hơn là ImageNet val) mới tách được khỏi nhiễu.
-7. **Không có ablation số lượng registers**: chỉ có checkpoint 0 và 4 registers.
-8. Ước lượng thời gian trong `plans/*.yaml` là phỏng đoán; thời gian thật nằm ở `_meta.seconds` của mỗi run.
+| thực nghiệm | dữ liệu tải về | cache | thời gian |
+|---|---|---|---|
+| LOST VOC07 + VOC12 + COCO20k | 0.45 + 2 + 3.5 GB | 0 | ~1.5 h |
+| ADE20k | 0.9 GB | ~27 GB/model (10k ảnh train) | ~1-1.5 h |
+| NYUd | 2.8 GB | RAM ~5 GB | ~10 phút |
+| ImageNet (128k train + 50k val, stream) | 0 (stream ~20 GB/model) | ~1 GB | ~1-1.5 h |
+
+ImageNet train đầy đủ (1.28M ảnh, 140 GB) không cần tải: đặt `data.max_train_images=null` để stream toàn bộ
+(~2-3 h/model, giới hạn bởi giải mã JPEG trên CPU Colab); feature được cache nên lỗi mạng giữa chừng không mất phần head.
+
+## Giả định và chỗ lệch so với paper
+
+1. **Checkpoint khác paper** (xem trên). Mọi so sánh với Table 2-3 là xu hướng.
+2. **Đo norm ở đâu.** Paper đo ở output model. Với checkpoint công khai, LayerNorm cuối nén norm (max/median ~1.2),
+   nên ta đo ở residual stream của block cuối có tỉ lệ max/median lớn nhất (`norm_layer: peak`).
+3. **Ngưỡng outlier.** Paper dùng 150 cho ViT-g; ta dùng `median + 5*MAD` của từng model.
+4. **ADE20k.** DINOv2 train 40k iter trên 20k ảnh với augmentation đa tỉ lệ; ta cache 1 crop 504 cố định/ảnh,
+   không augmentation, mặc định 10k ảnh train (đĩa Colab), 10 epoch. Eval slide ở độ phân giải gốc như mmseg.
+5. **NYUd.** DINOv2 train trên ~24k ảnh (split BTS); ta train trên 795 ảnh labeled, test trên đúng 654 ảnh Eigen.
+   Head: BN + 1x1 conv → 256 bins, chuẩn hoá relu, SigLoss (bỏ gradient loss).
+6. **ImageNet.** Mặc định subset ngẫu nhiên 128k ảnh train (stream), val đủ 50k. Chọn lr trên val.
+   DINOv2 còn quét số layer ghép feature; ta chỉ dùng layer cuối.
+7. **LOST.** Độ phân giải gốc như LOST, key layer cuối như paper. Bias gram matrix paper không công bố; ta trừ
+   quantile 30% (`gram_bias: q0.3`), chọn trên 150 ảnh VOC12. Nên chọn lại trên VOC07 rồi giữ cố định cho VOC12/COCO.
+   COCO20k: 19,817 ảnh theo danh sách của LOST, bỏ box iscrowd.
+8. **Không có ablation số registers**: chỉ có checkpoint 0 và 4 registers.
 
 ## Kết quả chạy thử trên CPU (sanity check, KHÔNG phải kết quả chính thức)
 
@@ -107,6 +120,14 @@ seg probe 300 train / 150 val ở 224px, cls probe Imagewoof 600 train / 400 val
 | LOST CorLoc* | 0.31 | 0.34 | 0.26 | 0.35 | 0.29 | 0.59 |
 | LOST seed rơi vào outlier | | | | | 25% | 0% |
 | Imagewoof top-1 (CLS) | 0.913 | 0.928 | 0.928 | 0.928 | | |
+
+Chạy thử thêm trên các dataset của paper (CPU, ít ảnh):
+
+| chỉ số | không reg | reg | paper (ViT-L, không reg → reg) |
+|---|---|---|---|
+| LOST CorLoc VOC07, ViT-L, 150 ảnh, độ phân giải gốc | 0.27 | 0.55 | 35.3 → 55.4 |
+| LOST seed rơi vào outlier, VOC07, ViT-L | 15% | 0.7% | |
+| NYUd RMSE, ViT-S, 200 ảnh train / 100 ảnh test | 0.521 | 0.535 | (ViT-L) 0.378 → 0.366 |
 
 Hiện tượng rõ dần theo kích thước model, khớp với Fig 4b của paper: ViT-S yếu, ViT-B rõ ở norm/attention,
 ViT-L rõ cả ở LOST. Ô trống là chưa chạy trên CPU. *LOST: S dùng bias `center` (chạy trước khi đổi mặc định), B và L dùng `q0.3`; B lấy từ script khảo sát riêng nên không có trong `sample_results_cpu`.

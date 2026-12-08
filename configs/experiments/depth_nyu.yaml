@@ -1,0 +1,20 @@
+# Paper Table 2, NYUd column (DINOv2 'lin. 1' protocol, simplified).
+inherit: ../base.yaml
+experiment:
+  name: depth_nyu
+  type: depth_probe
+  features: patch+cls     # lin. 1: CLS concatenated to every patch token
+  n_bins: 256
+  upsample: 4
+  min_depth: 1.0e-3
+  max_depth: 10.0
+  epochs: 40
+  batch_size: 8
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+  eigen_crop: true
+data:
+  root: data/nyu          # nyu_depth_v2_labeled.mat + splits.mat
+  size: [476, 644]        # 34x46 tokens; 480x640 frame resized to a multiple of 14
+  max_train_images: null  # 795 labeled train images (DINOv2: ~24k BTS images)
+  max_val_images: null    # 654 Eigen test images

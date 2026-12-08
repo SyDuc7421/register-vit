@@ -1,6 +1,7 @@
 inherit: ../base.yaml
 experiment:
-  name: lost
+  name: lost_voc12
+  type: lost
   features: k             # k | q | v | tokens  (LOST default: last-layer keys)
   # first entry = reported corloc; the others are computed in the same pass (cheap) for comparison
   # q0.3 = subtract the 30% quantile of the gram matrix (picked on a 150-image VOC12 sample with ViT-L;
@@ -11,8 +12,10 @@ experiment:
   iou_thr: 0.5
   n_vis: 8
 data:
-  split: trainval         # VOC2012 trainval = 11,540 images (paper also reports VOC07, COCO20k)
-  max_side: 448
+  dataset: voc
+  year: "2012"
+  split: trainval         # 11,540 images
+  max_side: null          # full resolution like LOST; set e.g. 448 for a faster run
   max_images: null
 run:
   num_workers: 4

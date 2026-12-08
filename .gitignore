@@ -1,11 +1,9 @@
 __pycache__/
 *.egg-info/
-data/
-results/
-cache/
 .pytest_cache/
+/data/
+/cache/
+/results*/
 *.pth
-results*/
-!sample_results_cpu/
 *.npz
 *.pt

@@ -1,16 +1,19 @@
-# ~15-20 min sanity run on a T4 with real data and real ViT-S weights (subsampled).
+# ~20-30 min sanity run on a T4: real data + weights, ViT-L pair, small subsets of every paper dataset.
 overrides:
   - run.results_dir=results_quick
 jobs:
   - experiment: configs/experiments/token_norms.yaml
-    models: [dinov2_vits14, dinov2_vits14_reg]
-    overrides: [data.max_images=200]
-  - experiment: configs/experiments/attention_maps.yaml
-    models: [dinov2_vits14, dinov2_vits14_reg]
-    overrides: [data.max_images=200]
-  - experiment: configs/experiments/seg_probe.yaml
-    models: [dinov2_vits14, dinov2_vits14_reg]
-    overrides: [data.max_train_images=300, data.max_val_images=300, experiment.epochs=10]
-  - experiment: configs/experiments/lost.yaml
-    models: [dinov2_vits14, dinov2_vits14_reg]
-    overrides: [data.max_images=500]
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+    overrides: [data.max_images=100]
+  - experiment: configs/experiments/lost_voc07.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+    overrides: [data.max_images=300]
+  - experiment: configs/experiments/lost_coco20k.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+    overrides: [data.max_images=300]
+  - experiment: configs/experiments/depth_nyu.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+    overrides: [experiment.epochs=10]
+  - experiment: configs/experiments/seg_ade20k.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+    overrides: [data.max_train_images=500, data.max_val_images=200, experiment.epochs=5, run.batch_size=8]

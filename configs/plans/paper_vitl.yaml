@@ -1,0 +1,27 @@
+# Main plan: compare with the paper's Tables 2-3 using the same datasets, on DINOv2 ViT-L/14 +/- registers.
+# Rough T4 time for the L pair (estimates; real times land in metrics.json _meta.seconds):
+#   token_norms+attention ~10 min | LOST VOC07+VOC12+COCO20k (36.5k imgs, full res) ~1.5 h
+#   NYUd ~10 min | ADE20k (10k train crops + 2k val slide) ~1-1.5 h | ImageNet (128k + 50k streamed) ~1-1.5 h
+# Disk: ADE20k feature cache ~27 GB per model (deleted manually or reused); keep cache_dir on local disk.
+# Needs: download_data.py voc2012 voc2007 ade20k nyu coco20k ; HF_TOKEN for ImageNet.
+overrides:
+  - run.results_dir=results
+  - run.batch_size=16
+jobs:
+  - experiment: configs/experiments/token_norms.yaml      # S/B/L for the "outliers only in big models" row
+    models: [dinov2_vits14, dinov2_vits14_reg, dinov2_vitb14, dinov2_vitb14_reg, dinov2_vitl14, dinov2_vitl14_reg]
+  - experiment: configs/experiments/attention_maps.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+  - experiment: configs/experiments/lost_voc07.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+  - experiment: configs/experiments/lost_voc12.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+  - experiment: configs/experiments/lost_coco20k.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+  - experiment: configs/experiments/depth_nyu.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+  - experiment: configs/experiments/seg_ade20k.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]
+    overrides: [run.batch_size=8]
+  - experiment: configs/experiments/cls_imagenet.yaml
+    models: [dinov2_vitl14, dinov2_vitl14_reg]

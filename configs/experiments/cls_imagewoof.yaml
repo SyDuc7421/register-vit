@@ -1,6 +1,7 @@
 inherit: ../base.yaml
 experiment:
-  name: cls_probe
+  name: cls_imagewoof
+  type: cls_probe
   epochs: 50
   batch_size: 256
   weight_decay: 1.0e-4

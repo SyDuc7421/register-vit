@@ -42,7 +42,7 @@ def run_one(cfg: dict, force: bool = False) -> dict | None:
     log.info("=== %s | %s | device=%s ===", exp, name, device)
     t0 = time.time()
     bb = load_backbone(name, backend=cfg["run"].get("backend", "auto"), device=device)
-    metrics = EXPERIMENTS[exp](cfg, bb, out, device)
+    metrics = EXPERIMENTS[cfg["experiment"].get("type", exp)](cfg, bb, out, device)
     metrics["_meta"] = {"experiment": exp, "model": name, "num_registers": bb.num_registers,
                         "seconds": round(time.time() - t0, 1), "peak_gpu_mem_gb": peak_gpu_mem_gb(),
                         "device": str(device)}

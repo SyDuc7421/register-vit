@@ -1,0 +1,21 @@
+# Paper Table 2, ADE20k column (DINOv2 'lin.' protocol, simplified).
+inherit: ../base.yaml
+experiment:
+  name: seg_ade20k
+  type: seg_probe
+  eval_mode: slide
+  epochs: 10              # DINOv2: 40k iterations x 16 on all 20,210 images (~32 epochs)
+  batch_size: 16
+  lr: 1.0e-3
+  weight_decay: 1.0e-4
+data:
+  dataset: ade20k
+  root: data/ade
+  crop_size: 504          # 36x36 tokens (DINOv2 uses 512 crops)
+  train_split: train
+  val_split: val          # 2,000 images, mIoU at full resolution
+  # ViT-L train features take ~2.6 MB/image on disk: 10k images ~27 GB, all 20,210 ~53 GB.
+  max_train_images: 10000
+  max_val_images: null
+run:
+  batch_size: 16

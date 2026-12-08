@@ -32,3 +32,23 @@ def downsample_mask(mask: torch.Tensor, grid: tuple[int, int]) -> torch.Tensor:
 
 
 ExperimentFn = Callable[[dict, "object", "object", torch.device], dict]
+
+
+def open_memmap_cache(cache_dir, key: str, shapes: dict, dtypes: dict):
+    """Disk-backed feature cache (numpy .npy memmaps) for datasets that do not fit in RAM
+    (ADE20k with ViT-L is ~2.6 MB/image). Returns (arrays, done_flag_path). If the done flag
+    exists the arrays are opened read-only and can be used as is."""
+    import numpy as np
+    from pathlib import Path
+
+    d = Path(cache_dir) / key
+    d.mkdir(parents=True, exist_ok=True)
+    done = d / "DONE"
+    arrays = {}
+    for name, shape in shapes.items():
+        p = d / f"{name}.npy"
+        if done.exists():
+            arrays[name] = np.load(p, mmap_mode="r")
+        else:
+            arrays[name] = np.lib.format.open_memmap(p, mode="w+", dtype=dtypes[name], shape=tuple(shape))
+    return arrays, done

@@ -47,7 +47,8 @@ def gram(feats: torch.Tensor, bias="none") -> torch.Tensor:
         f = f - f.mean(0, keepdim=True)
     if bias in ("cos_mean", "cos_center"):
         f = F.normalize(f, dim=-1)
-    A = f @ f.t()
+    with torch.autocast(f.device.type, enabled=False):  # keep fp32: autocast would make A half
+        A = f @ f.t()
     if bias in ("mean", "cos_mean"):
         A = A - A.mean()
     elif bias == "median":

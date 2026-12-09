@@ -5,7 +5,7 @@ from regvit.config import apply_overrides, load_config
 from regvit.metrics.detection import box_iou, corloc_hit
 from regvit.metrics.norms import neighbor_cosine, outlier_threshold
 from regvit.metrics.segmentation import ConfusionMatrix
-from regvit.experiments.lost import lost_box
+from regvit.experiments.lost import gram, lost_box
 from regvit.models import load_backbone
 
 
@@ -71,3 +71,11 @@ def test_lost_center_bias_with_shared_component():
     box, _, _ = lost_box(f, (h, w), patch=14, k_patches=9, gram_bias="center")
     assert lost_box(f, (h, w), patch=14, k_patches=9, gram_bias="q0.5")[0].tolist() == box.tolist()
     assert box.tolist() == [3 * 14, 2 * 14, 6 * 14, 5 * 14]
+
+
+def test_lost_gram_stays_float32_inside_autocast():
+    # experiments run inside autocast, where f @ f.t() drops to half precision and
+    # torch.quantile then fails on CUDA
+    f = torch.randn(16, 8)
+    with torch.autocast("cpu"):
+        assert gram(f, "q0.3").dtype == torch.float32

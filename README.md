@@ -108,9 +108,9 @@ ImageNet train đầy đủ (1.28M ảnh, 140 GB) không cần tải: đặt `da
    COCO20k: 19,817 ảnh theo danh sách của LOST, bỏ box iscrowd.
 8. **Không có ablation số registers**: chỉ có checkpoint 0 và 4 registers.
 
-## Kết quả trên T4 (Kaggle, `paper_vitl.yaml` trừ ImageNet)
+## Kết quả trên T4 (Kaggle, `paper_vitl.yaml`)
 
-Chạy đủ dữ liệu của plan chính trên 1 T4 (Kaggle), trọng số công khai DINOv2, ~7.8 h tổng. Đây là **xu hướng**, không phải
+Chạy đủ dữ liệu của plan chính trên 1 T4 (Kaggle), trọng số công khai DINOv2, ~9 h tổng (ImageNet chạy riêng, ~1.4 h). Đây là **xu hướng**, không phải
 tái lập số tuyệt đối của paper (xem "Giả định và chỗ lệch"). Báo cáo đầy đủ nằm ở `results/report/` (thư mục này không commit).
 
 | chỉ số (ViT-L, không reg → có reg) | ta | paper |
@@ -124,12 +124,13 @@ tái lập số tuyệt đối của paper (xem "Giả định và chỗ lệch"
 | LOST CorLoc VOC12 (%), 11540 ảnh | 24.5 → 59.9 | 40.2 → 60.0 |
 | LOST CorLoc COCO20k (%), 19817 ảnh | 20.4 → 42.6 | 26.9 → 42.0 |
 | LOST seed rơi vào outlier (VOC12) | 25.3% → 0.8% | |
-| ImageNet top-1 (%) | chưa có | 84.3 → 84.8 |
+| ImageNet top-1 (%), CLS+avg, 128k train / 50k val | 82.4 → 82.9 | 84.3 → 84.8 |
 
 Theo kích thước (max/median norm tại block đỉnh, không reg → có reg): ViT-S 4.2 → 2.2, ViT-B 55.6 → 1.9, ViT-L 29.5 → 2.0.
 Dấu của mọi chênh lệch trùng với paper. ADE20k và NYUd chênh nhỏ (+0.8 mIoU, -0.008 m) và chỉ có 1 seed, chưa đủ để nói về độ lớn.
 Ở ViT-S và ViT-B, max/median norm của output cuối tăng nhẹ khi có registers (+0.13 và +0.08); chưa tìm hiểu nguyên nhân.
-ImageNet (`cls_imagenet`) chưa có kết quả vì cần quyền truy cập dataset gated trên Hugging Face.
+Ở ImageNet, lr tốt nhất (1e-3) nằm ở mép nhỏ nhất của lưới (1e-3, 3e-3, 1e-2), nên head có thể chưa được tinh chỉnh hết; số tuyệt đối
+thấp hơn checkpoint công khai (86.3 / 86.7) một phần vì train trên subset 128k ảnh.
 
 ## Kết quả chạy thử trên CPU (sanity check, KHÔNG phải kết quả chính thức)
 

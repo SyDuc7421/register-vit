@@ -75,14 +75,17 @@ python scripts/make_report.py results
 ```
 
 Trên Colab: mở `notebooks/colab_runner.ipynb` (đặt kết quả trên Drive, cache feature trên đĩa local).
+Trên Kaggle: mở `notebooks/kaggle_runner.ipynb` (GPU T4 x2, bật Internet, secrets `GITHUB_TOKEN` và `HF_TOKEN`;
+kết quả ở `/kaggle/working`, cache ở `/kaggle/temp`). Run bằng CLI không đọc được Kaggle Secrets, nên
+`cls_imagenet` cần chạy từ giao diện web (Save & Run All).
 
 ## Dung lượng và thời gian (T4, cặp ViT-L, ước lượng)
 
 | thực nghiệm | dữ liệu tải về | cache | thời gian |
 |---|---|---|---|
-| LOST VOC07 + VOC12 + COCO20k | 0.45 + 2 + 3.5 GB | 0 | ~1.5 h |
-| ADE20k | 0.9 GB | ~27 GB/model (10k ảnh train) | ~1-1.5 h |
-| NYUd | 2.8 GB | RAM ~5 GB | ~10 phút |
+| LOST VOC07 + VOC12 + COCO20k | 0.45 + 2 + 3.5 GB | 0 | ~1.8 h (đo trên Kaggle T4) |
+| ADE20k | 0.9 GB | ~27 GB/model (10k ảnh train) | ~4.8 h (đo trên Kaggle T4) |
+| NYUd | 2.8 GB | RAM ~5 GB | ~45 phút (đo trên Kaggle T4) |
 | ImageNet (128k train + 50k val, stream) | 0 (stream ~20 GB/model) | ~1 GB | ~1-1.5 h |
 
 ImageNet train đầy đủ (1.28M ảnh, 140 GB) không cần tải: đặt `data.max_train_images=null` để stream toàn bộ
@@ -104,6 +107,29 @@ ImageNet train đầy đủ (1.28M ảnh, 140 GB) không cần tải: đặt `da
    quantile 30% (`gram_bias: q0.3`), chọn trên 150 ảnh VOC12. Nên chọn lại trên VOC07 rồi giữ cố định cho VOC12/COCO.
    COCO20k: 19,817 ảnh theo danh sách của LOST, bỏ box iscrowd.
 8. **Không có ablation số registers**: chỉ có checkpoint 0 và 4 registers.
+
+## Kết quả trên T4 (Kaggle, `paper_vitl.yaml` trừ ImageNet)
+
+Chạy đủ dữ liệu của plan chính trên 1 T4 (Kaggle), trọng số công khai DINOv2, ~7.8 h tổng. Đây là **xu hướng**, không phải
+tái lập số tuyệt đối của paper (xem "Giả định và chỗ lệch"). Báo cáo đầy đủ nằm ở `results/report/` (thư mục này không commit).
+
+| chỉ số (ViT-L, không reg → có reg) | ta | paper |
+|---|---|---|
+| max/median norm, block đỉnh | 29.5 → 2.0 | định tính (Fig 3-4) |
+| tỉ lệ outlier (block đỉnh) | 0.57% → 0.18% | 2.37% (ViT-g) |
+| attention CLS trên token outlier | 30% → 0.8% | định tính (Fig 9) |
+| ADE20k mIoU (%), 10k ảnh train, 2k val | 45.3 → 46.0 | 46.6 → 47.9 |
+| NYUd RMSE (m), 795 ảnh train, 654 test | 0.481 → 0.473 | 0.378 → 0.366 |
+| LOST CorLoc VOC07 (%), 5011 ảnh | 21.6 → 54.2 | 35.3 → 55.4 |
+| LOST CorLoc VOC12 (%), 11540 ảnh | 24.5 → 59.9 | 40.2 → 60.0 |
+| LOST CorLoc COCO20k (%), 19817 ảnh | 20.4 → 42.6 | 26.9 → 42.0 |
+| LOST seed rơi vào outlier (VOC12) | 25.3% → 0.8% | |
+| ImageNet top-1 (%) | chưa có | 84.3 → 84.8 |
+
+Theo kích thước (max/median norm tại block đỉnh, không reg → có reg): ViT-S 4.2 → 2.2, ViT-B 55.6 → 1.9, ViT-L 29.5 → 2.0.
+Dấu của mọi chênh lệch trùng với paper. ADE20k và NYUd chênh nhỏ (+0.8 mIoU, -0.008 m) và chỉ có 1 seed, chưa đủ để nói về độ lớn.
+Ở ViT-S và ViT-B, max/median norm của output cuối tăng nhẹ khi có registers (+0.13 và +0.08); chưa tìm hiểu nguyên nhân.
+ImageNet (`cls_imagenet`) chưa có kết quả vì cần quyền truy cập dataset gated trên Hugging Face.
 
 ## Kết quả chạy thử trên CPU (sanity check, KHÔNG phải kết quả chính thức)
 

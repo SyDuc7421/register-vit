@@ -10,7 +10,7 @@ Mọi logic nằm trong package `regvit`; notebook Colab chỉ gọi script.
 configs/
   base.yaml                 # mặc định chung (seed, device, amp, batch, đường dẫn)
   experiments/*.yaml        # 1 file / thực nghiệm, kế thừa base.yaml
-  plans/*.yaml              # danh sách (thực nghiệm x model): paper_vitl, quick, voc_small_models, smoke
+  plans/*.yaml              # danh sách (thực nghiệm x model): paper_vitl, table1, quick, voc_small_models, smoke
   paper_reference.yaml      # số của paper + checkpoint công khai cho bảng đối chiếu
 src/regvit/
   config.py                 # YAML + kế thừa + override --set a.b=c
@@ -18,7 +18,7 @@ src/regvit/
     vit.py                  # ViT tương thích tên tham số DINOv2 (backend local + model tí hon cho test)
   data/                     # VOC, ADE20k, NYUd, COCO20k, ImageNet (HF stream), ImageFolder, dữ liệu giả
   metrics/                  # mIoU, RMSE/δ, CorLoc, thống kê norm
-  experiments/              # token_norms, attention_maps, seg_probe, depth_probe, lost, cls_probe
+  experiments/              # token_norms, attention_maps, seg_probe, depth_probe, lost, cls_probe, token_probe
   report/build.py           # gom metrics.json -> report.md, summary.csv, hình so sánh
   runner.py                 # chạy 1 job / cả plan, bỏ qua job đã xong (resume được)
 scripts/                    # run.py, run_plan.py, make_report.py, download_data.py, make_fake_data.py
@@ -56,6 +56,7 @@ công khai (DINOv2 paper/README), xem cột "checkpoint công khai" trong report
 | `depth_nyu` | Table 2, NYUd | NYU Depth v2 labeled | RMSE probe tuyến tính "lin. 1" (patch + CLS, 256 bins, Eigen crop) |
 | `cls_imagenet` | Table 2, ImageNet | ImageNet-1k (stream từ HF) | top-1 probe tuyến tính trên CLS và CLS+avg |
 | `lost_voc07`, `lost_voc12`, `lost_coco20k` | Table 3 | VOC07/VOC12 trainval, COCO20k | CorLoc của LOST, tỉ lệ seed rơi vào token outlier |
+| `token_probe_{aircraft,dtd,flowers,pets}` | Table 1 (4/14 dataset) | tải qua torchvision, ~4.5 GB | top-1 probe tuyến tính trên 1 token/ảnh: CLS, patch thường, patch outlier |
 | `seg_voc`, `cls_imagewoof` | (phụ) | VOC12, Imagewoof | bản rẻ hơn cho ViT-S/B |
 
 `configs/paper_reference.yaml` chứa số của paper và số công bố của checkpoint công khai; `make_report.py`
@@ -70,6 +71,7 @@ python scripts/download_data.py voc2012 voc2007 ade20k nyu coco20k
 export HF_TOKEN=...                                         # ImageNet: chấp nhận điều khoản ở huggingface.co/datasets/ILSVRC/imagenet-1k
 python scripts/run_plan.py configs/plans/quick.yaml         # ~30 phút trên T4, mọi dataset với ít ảnh
 python scripts/run_plan.py configs/plans/paper_vitl.yaml    # plan chính, resume được
+python scripts/run_plan.py configs/plans/table1.yaml        # Table 1, không cần HF_TOKEN
 python scripts/run.py configs/experiments/lost_voc07.yaml --models dinov2_vitl14_reg --set data.max_images=500
 python scripts/make_report.py results
 ```
@@ -104,9 +106,13 @@ ImageNet train đầy đủ (1.28M ảnh, 140 GB) không cần tải: đặt `da
 6. **ImageNet.** Mặc định subset ngẫu nhiên 128k ảnh train (stream), val đủ 50k. Chọn lr trên val.
    DINOv2 còn quét số layer ghép feature; ta chỉ dùng layer cuối.
 7. **LOST.** Độ phân giải gốc như LOST, key layer cuối như paper. Bias gram matrix paper không công bố; ta trừ
-   quantile 30% (`gram_bias: q0.3`), chọn trên 150 ảnh VOC12. Nên chọn lại trên VOC07 rồi giữ cố định cho VOC12/COCO.
+   quantile 30% (`gram_bias: q0.3`), chọn trên 150 ảnh VOC12, và chạy kèm 4 bias khác. Bảng kết quả T4 chọn lại bias cho từng
+   model trên VOC07; `results/report/` vẫn dùng chung `q0.3`.
    COCO20k: 19,817 ảnh theo danh sách của LOST, bỏ box iscrowd.
 8. **Không có ablation số registers**: chỉ có checkpoint 0 và 4 registers.
+9. **Table 1.** Paper dùng ViT-g và ngưỡng norm 150 ở output; ta dùng ViT-L, tìm outlier ở block đỉnh (`median + 5*MAD`, hiệu chỉnh trên
+   256 ảnh train) rồi probe token output tại vị trí đó. Mỗi ảnh lấy ngẫu nhiên 1 outlier và 1 patch thường, lặp 3 lần; lr chọn trên 20% train
+   tách riêng. Ảnh không có outlier bị loại khỏi cả ba probe. **Chưa có kết quả đầy đủ**, mới thử trên tập con 20 lớp của Flowers.
 
 ## Kết quả trên T4 (Kaggle, `paper_vitl.yaml`)
 
@@ -120,14 +126,34 @@ tái lập số tuyệt đối của paper (xem "Giả định và chỗ lệch"
 | attention CLS trên token outlier | 30% → 0.8% | định tính (Fig 9) |
 | ADE20k mIoU (%), 10k ảnh train, 2k val | 45.3 → 46.0 | 46.6 → 47.9 |
 | NYUd RMSE (m), 795 ảnh train, 654 test | 0.481 → 0.473 | 0.378 → 0.366 |
-| LOST CorLoc VOC07 (%), 5011 ảnh | 21.6 → 54.2 | 35.3 → 55.4 |
-| LOST CorLoc VOC12 (%), 11540 ảnh | 24.5 → 59.9 | 40.2 → 60.0 |
-| LOST CorLoc COCO20k (%), 19817 ảnh | 20.4 → 42.6 | 26.9 → 42.0 |
-| LOST seed rơi vào outlier (VOC12) | 25.3% → 0.8% | |
+| LOST CorLoc VOC07 (%), 5011 ảnh, bias riêng từng model | 31.6 → 54.2 | 35.3 → 55.4 |
+| LOST CorLoc VOC12 (%), 11540 ảnh, bias riêng từng model | 36.9 → 59.9 | 40.2 → 60.0 |
+| LOST CorLoc COCO20k (%), 19817 ảnh, bias riêng từng model | 24.0 → 42.6 | 26.9 → 42.0 |
+| LOST seed rơi vào outlier (VOC12), cùng bias `q0.3` | 25.3% → 0.8% | |
 | ImageNet top-1 (%), CLS+avg, 128k train / 50k val | 82.4 → 82.9 | 84.3 → 84.8 |
 
+**LOST phụ thuộc mạnh vào bias của gram matrix** (paper có dùng bias nhưng không công bố giá trị). Bảng trên chọn bias tốt nhất
+của từng model trên VOC07 rồi giữ cố định cho VOC12 và COCO20k: `none` cho model không reg, `q0.3` cho model có reg.
+CorLoc (%) theo từng bias, không reg → có reg:
+
+| bias | VOC07 | VOC12 | COCO20k |
+|---|---|---|---|
+| `none` | 31.6 → 31.6 | 36.9 → 36.9 | 24.0 → 24.0 |
+| `center` | 26.5 → 27.4 | 29.1 → 30.3 | 25.6 → 26.6 |
+| `q0.2` | 29.8 → 46.8 | 34.4 → 52.4 | 24.9 → 36.5 |
+| `q0.3` | 21.6 → 54.2 | 24.5 → 59.9 | 20.4 → 42.6 |
+| `q0.4` | 11.0 → 52.1 | 11.9 → 55.9 | 13.4 → 39.5 |
+
+- Với `none`, box gần như phủ cả ảnh ở mọi model, nên 31.6 / 36.9 / 24.0 là mức tầm thường. Trên VOC07 và VOC12, model không reg không vượt
+  mức này với bias nào đã thử.
+- Dùng chung `q0.3` cho cả hai model làm chênh lệch lớn hơn paper (+32.6 so với +20.1 trên VOC07), vì `q0.3` làm hại model không reg.
+- Với `none` và `center`, registers gần như không tạo khác biệt. Kết luận "registers giúp LOST" chỉ đúng khi bias phù hợp.
+- VOC07 vừa dùng để chọn bias vừa để báo cáo, nên số VOC07 hơi lạc quan. `q0.3` ban đầu được đưa vào lưới sau khi thử trên 150 ảnh VOC12.
+
 Theo kích thước (max/median norm tại block đỉnh, không reg → có reg): ViT-S 4.2 → 2.2, ViT-B 55.6 → 1.9, ViT-L 29.5 → 2.0.
-Dấu của mọi chênh lệch trùng với paper. ADE20k và NYUd chênh nhỏ (+0.8 mIoU, -0.008 m) và chỉ có 1 seed, chưa đủ để nói về độ lớn.
+**Khác paper:** Fig 4c của paper chỉ thấy outlier từ ViT-L trở lên, còn ở đây ViT-B có outlier rất rõ. Hai phép đo khác nhau (paper đo norm ở output,
+ta đo ở block đỉnh) và checkpoint cũng khác; chưa kiểm chứng nguyên nhân.
+Dấu của mọi chênh lệch có trong bảng trùng với paper. ADE20k và NYUd chênh nhỏ (+0.8 mIoU, -0.008 m) và chỉ có 1 seed, chưa đủ để nói về độ lớn.
 Ở ViT-S và ViT-B, max/median norm của output cuối tăng nhẹ khi có registers (+0.13 và +0.08); chưa tìm hiểu nguyên nhân.
 Ở ImageNet, lr tốt nhất (1e-3) nằm ở mép nhỏ nhất của lưới (1e-3, 3e-3, 1e-2), nên head có thể chưa được tinh chỉnh hết; số tuyệt đối
 thấp hơn checkpoint công khai (86.3 / 86.7) một phần vì train trên subset 128k ảnh.
@@ -159,5 +185,4 @@ Chạy thử thêm trên các dataset của paper (CPU, ít ảnh):
 | ADE20k mIoU, ViT-S, 300 ảnh train / 60 ảnh val, 8 epoch | 0.206 | 0.205 | (ViT-L) 46.6 → 47.9 |
 | NYUd RMSE, ViT-S, 200 ảnh train / 100 ảnh test | 0.521 | 0.535 | (ViT-L) 0.378 → 0.366 |
 
-Hiện tượng rõ dần theo kích thước model, khớp với Fig 4b của paper: ViT-S yếu, ViT-B rõ ở norm/attention,
-ViT-L rõ cả ở LOST. Ô trống là chưa chạy trên CPU. *LOST: S dùng bias `center` (chạy trước khi đổi mặc định), B và L dùng `q0.3`; B lấy từ script khảo sát riêng nên không có trong `sample_results_cpu`.
+ViT-S yếu, ViT-B rõ ở norm/attention, ViT-L rõ cả ở LOST. Riêng ViT-B khác Fig 4c của paper (chỉ thấy outlier từ ViT-L trở lên). Ô trống là chưa chạy trên CPU. *LOST: S dùng bias `center` (chạy trước khi đổi mặc định), B và L dùng `q0.3`; B lấy từ script khảo sát riêng nên không có trong `sample_results_cpu`.

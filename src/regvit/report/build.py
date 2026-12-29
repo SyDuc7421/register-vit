@@ -121,6 +121,25 @@ def paper_table(res: dict, reference: str | Path | None) -> list[str]:
     return lines + [""]
 
 
+def table1(res: dict, reference: str | Path | None) -> list[str]:
+    """Paper Table 1: linear probe on CLS / one normal / one outlier patch token."""
+    import yaml
+    ref = yaml.safe_load((Path(reference) if reference else DEFAULT_REFERENCE).read_text())
+    model, names = ref["model_family"], ("cls", "normal", "outlier")
+    rows = []
+    for ds, paper in ref["table1"].items():
+        m = res.get(f"token_probe_{ds}", {}).get(model)
+        if m:
+            ours = " / ".join(f"{100 * m[f'top1_{n}']:.1f} ± {100 * m['details'][n]['std']:.1f}" for n in names)
+            rows.append(f"| {ds} | {' / '.join(str(paper[n]) for n in names)} | {ours} | {m['kept_test_frac']:.0%} |")
+    if not rows:
+        return []
+    return [f"## Table 1: linear probe trên một token ({model})", "",
+            "Top-1 (%), CLS / normal / outlier. Paper dùng ViT-g, ta dùng ViT-L nên chỉ so xu hướng. ± là độ lệch chuẩn "
+            "qua các lần chọn token. Chỉ tính ảnh có ít nhất một outlier.", "",
+            "| dataset | paper (ViT-g) | ta | ảnh test có outlier |", "|---|---|---|---|", *rows, ""]
+
+
 def build_report(results_dir: str | Path, reference: str | Path | None = None) -> Path:
     results_dir = Path(results_dir)
     out = results_dir / "report"
@@ -151,6 +170,7 @@ def build_report(results_dir: str | Path, reference: str | Path | None = None) -
     lines.append("")
 
     lines += paper_table(res, reference)
+    lines += table1(res, reference)
     lines += ["## Compute", "", "| experiment | model | seconds | peak GPU GB |", "|---|---|---|---|"]
     for exp in sorted(res):
         for m in sorted(res[exp]):

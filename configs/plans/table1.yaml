@@ -1,0 +1,11 @@
+# Paper Table 1 (do outlier tokens hold global information?). Only the model without registers has real outliers.
+# Datasets are downloaded by torchvision on first use; no HF_TOKEN needed.
+jobs:
+  - experiment: configs/experiments/token_probe_aircraft.yaml
+    models: [dinov2_vitl14]
+  - experiment: configs/experiments/token_probe_dtd.yaml
+    models: [dinov2_vitl14]
+  - experiment: configs/experiments/token_probe_flowers.yaml
+    models: [dinov2_vitl14]
+  - experiment: configs/experiments/token_probe_pets.yaml
+    models: [dinov2_vitl14]

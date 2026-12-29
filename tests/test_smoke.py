@@ -19,6 +19,9 @@ JOBS = {
     "lost_voc07": ("voc", ["experiment.k_patches=10", "experiment.n_vis=2"]),
     "lost_coco20k": ("coco", ["experiment.k_patches=10", "experiment.n_vis=2"]),
     "cls_imagewoof": ("imgs", ["data.image_size=56", "experiment.epochs=3"]),
+    # threshold_k=0: about half the tokens of the random model count as outliers
+    "token_probe_aircraft": ("imgs", ["data.source=imagefolder", "data.train_split=train", "data.test_split=val",
+                                      "data.image_size=56", "experiment.epochs=2", "experiment.threshold_k=0"]),
 }
 
 

@@ -112,7 +112,8 @@ ImageNet train đầy đủ (1.28M ảnh, 140 GB) không cần tải: đặt `da
 8. **Không có ablation số registers**: chỉ có checkpoint 0 và 4 registers.
 9. **Table 1.** Paper dùng ViT-g và ngưỡng norm 150 ở output; ta dùng ViT-L, tìm outlier ở block đỉnh (`median + 5*MAD`, hiệu chỉnh trên
    256 ảnh train) rồi probe token output tại vị trí đó. Mỗi ảnh lấy ngẫu nhiên 1 outlier và 1 patch thường, lặp 3 lần; lr chọn trên 20% train
-   tách riêng. Ảnh không có outlier bị loại khỏi cả ba probe. **Chưa có kết quả đầy đủ**, mới thử trên tập con 20 lớp của Flowers.
+   tách riêng. Ảnh không có outlier bị loại khỏi cả ba probe.
+   Trên cả 4 dataset, ảnh nào cũng có ít nhất một outlier nên không ảnh nào bị loại.
 
 ## Kết quả trên T4 (Kaggle, `paper_vitl.yaml`)
 
@@ -149,6 +150,19 @@ CorLoc (%) theo từng bias, không reg → có reg:
 - Dùng chung `q0.3` cho cả hai model làm chênh lệch lớn hơn paper (+32.6 so với +20.1 trên VOC07), vì `q0.3` làm hại model không reg.
 - Với `none` và `center`, registers gần như không tạo khác biệt. Kết luận "registers giúp LOST" chỉ đúng khi bias phù hợp.
 - VOC07 vừa dùng để chọn bias vừa để báo cáo, nên số VOC07 hơi lạc quan. `q0.3` ban đầu được đưa vào lưới sau khi thử trên 150 ảnh VOC12.
+
+**Table 1: outlier token chứa thông tin global.** Top-1 (%) của probe tuyến tính trên một token mỗi ảnh, model không reg
+(ta: ViT-L, trung bình ± độ lệch chuẩn qua 3 lần chọn token; paper: ViT-g). Chạy 4/14 dataset của paper, ~13 phút trên T4.
+
+| dataset | CLS (ta / paper) | patch thường (ta / paper) | patch outlier (ta / paper) |
+|---|---|---|---|
+| Aircraft | 81.9 ± 0.1 / 87.3 | 21.9 ± 0.5 / 17.1 | 78.9 ± 0.3 / 79.1 |
+| DTD | 83.4 ± 0.5 / 85.2 | 70.0 ± 1.0 / 63.1 | 84.0 ± 0.4 / 84.9 |
+| Flowers | 99.7 ± 0.0 / 99.7 | 71.5 ± 0.8 / 59.5 | 99.4 ± 0.1 / 99.6 |
+| Pets | 96.6 ± 0.1 / 96.9 | 54.8 ± 0.6 / 47.8 | 93.4 ± 0.1 / 94.1 |
+
+Outlier hơn patch thường 14 đến 57 điểm và gần bằng CLS, cùng chiều với paper. Model khác paper nên không so số tuyệt đối. Ở Aircraft, lr tốt nhất
+của CLS nằm ở mép trên của lưới (1e-2), nên số CLS có thể còn thấp hơn mức đạt được.
 
 Theo kích thước (max/median norm tại block đỉnh, không reg → có reg): ViT-S 4.2 → 2.2, ViT-B 55.6 → 1.9, ViT-L 29.5 → 2.0.
 **Khác paper:** Fig 4c của paper chỉ thấy outlier từ ViT-L trở lên, còn ở đây ViT-B có outlier rất rõ. Hai phép đo khác nhau (paper đo norm ở output,

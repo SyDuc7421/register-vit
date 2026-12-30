@@ -1,0 +1,21 @@
+# Paper Table 1: linear probe on one random outlier / normal patch token per image, and on CLS.
+inherit: ../base.yaml
+experiment:
+  name: token_probe_aircraft
+  type: token_probe
+  threshold_k: 5.0        # outlier = norm > median + k*MAD at the peak block, as in token_norms
+  calib_images: 256       # random train images used to pick the peak block and the threshold
+  draws: 3                # token draws + head seeds; mean and std are reported
+  holdout_frac: 0.2       # part of train used to pick lr
+  epochs: 50
+  batch_size: 256
+  weight_decay: 1.0e-4
+  lrs: [1.0e-4, 3.0e-4, 1.0e-3, 3.0e-3, 1.0e-2]
+data:
+  source: aircraft        # aircraft | dtd | flowers | pets (torchvision download) | imagefolder
+  root: data/table1
+  image_size: 224
+  train_split: trainval
+  test_split: test        # 6,667 train / 3,333 test images, 100 classes
+run:
+  batch_size: 32

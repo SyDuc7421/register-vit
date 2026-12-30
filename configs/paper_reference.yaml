@@ -23,7 +23,7 @@ rows:
     metric: peak_layer_max_over_median
     paper: {no_reg: null, reg: null}
     level: qualitative
-    note: "[R] Fig.4b: chỉ ViT-L trở lên có outlier; xuất hiện quanh layer 15/40 (ViT-g). So bằng max/median norm theo S/B/L."
+    note: "[R] Fig.4c: chỉ ViT-L trở lên có outlier; xuất hiện quanh layer 15/40 (ViT-g). So bằng max/median norm theo S/B/L."
   - id: imagenet
     label: "ImageNet linear top-1 (%)"
     experiment: cls_imagenet
@@ -75,3 +75,10 @@ rows:
     paper: {no_reg: 26.9, reg: 42.0}
     level: trend
     note: "[R] Table 3. Bỏ box iscrowd."
+
+# [R] Table 1, DINOv2 ViT-g/14: top-1 (%) of a linear classifier on CLS, one random normal patch, one random outlier patch.
+table1:
+  aircraft: {cls: 87.3, normal: 17.1, outlier: 79.1}
+  dtd: {cls: 85.2, normal: 63.1, outlier: 84.9}
+  flowers: {cls: 99.7, normal: 59.5, outlier: 99.6}
+  pets: {cls: 96.9, normal: 47.8, outlier: 94.1}

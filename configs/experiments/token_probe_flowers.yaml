@@ -1,0 +1,7 @@
+inherit: token_probe_aircraft.yaml
+experiment:
+  name: token_probe_flowers
+data:
+  source: flowers
+  train_split: train+val
+  test_split: test        # 2,040 train / 6,149 test images, 102 classes

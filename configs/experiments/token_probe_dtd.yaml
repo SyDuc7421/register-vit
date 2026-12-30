@@ -1,0 +1,7 @@
+inherit: token_probe_aircraft.yaml
+experiment:
+  name: token_probe_dtd
+data:
+  source: dtd
+  train_split: train+val
+  test_split: test        # partition 1: 3,760 train / 1,880 test images, 47 classes
